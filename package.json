@@ -18,8 +18,7 @@
     "mathjs": "^14.4.0",
     "react": "^19.0.0",
     "react-dom": "^19.1.0",
-    "react-resizable-panels": "^2.1.7",
-    "react-rnd": "^10.5.2",
+    "react-resizable-panels": "4.20.0",
     "react-timer-hook": "^4.0.5",
     "tailwindcss": "^4.1.4"
   },

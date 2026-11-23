@@ -4,14 +4,20 @@ import { SquareX } from "lucide-react";
 
 const SidebarButton = ({
   modName,
+  tabId,
   isCurrentManual,
+  isPreview,
   handleModChange,
   handleModClose,
+  handleModPin,
 }: {
   modName: string;
+  tabId: string;
   isCurrentManual: boolean;
-  handleModChange: (modName: string, isCurrent: boolean) => void;
-  handleModClose: (modName: string, isCurrent: boolean) => void;
+  isPreview: boolean;
+  handleModChange: (tabId: string) => void;
+  handleModClose: (tabId: string) => void;
+  handleModPin: (tabId: string) => void;
 }) => {
   const [hover, setHover] = useState(false);
 
@@ -25,16 +31,20 @@ const SidebarButton = ({
     >
       <SquareX
         size={20}
-        onClick={() => handleModClose(modName, isCurrentManual)}
-        className={`hover:text-red-500 pr-1 ${hover ? "" : "opacity-0"}`}
+        onClick={() => handleModClose(tabId)}
+        className={`hover:text-red-500 pr-1 shrink-0 ${hover ? "" : "opacity-0"}`}
       />
       <button
-        className="w-full text-left text-1 text-nowrap text-ellipsis overflow-hidden cursor-pointer"
-        onClick={() => {
-          handleModChange(modName, isCurrentManual);
+        className={`w-full text-left text-1 text-nowrap text-ellipsis overflow-hidden cursor-pointer ${
+          isPreview ? "italic" : ""
+        }`}
+        title={isPreview ? `${modName} (preview, double-click to keep open)` : modName}
+        onClick={() => handleModChange(tabId)}
+        onDoubleClick={() => {
+          if (isPreview) handleModPin(tabId);
         }}
         onMouseDown={(e) => {
-          if (e.button === 1) handleModClose(modName, isCurrentManual);
+          if (e.button === 1) handleModClose(tabId);
         }}
       >
         {modName}

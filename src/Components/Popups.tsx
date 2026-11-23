@@ -1,13 +1,9 @@
 import { ReactNode, useState } from "react";
-import Calculator from "./Calculator";
 import EdgeworkModal from "./EdgeworkModal";
-import Alphabet from "./Alphabet";
 import { Menu, MenuItem } from "./Menu";
-import BaseConverter from "./BaseConverter";
-import TimerPopup from "./Timer";
-import CaesarCipher from "./CaesarCipher";
-import GridPopup from "./GridPopup";
 import Faq from "./Faq";
+import { NOTES_TOOL, TOOLS } from "../Utils/Tools";
+import { ToolId } from "../Utils/Types";
 import CustomDialog, {
   CustomDialogButton,
   CustomDialogTitle,
@@ -15,10 +11,10 @@ import CustomDialog, {
 
 const Popups = ({
   setEdgework,
-  setIframeCovered,
+  openTool,
 }: {
   setEdgework: (newVal: ReactNode) => void;
-  setIframeCovered: (newVal: boolean) => void;
+  openTool: (tool: ToolId | "notes") => void;
 }) => {
   const [edgeworkModalIsOpen, setEdgeworkModalIsOpen] =
     useState<boolean>(false);
@@ -32,54 +28,18 @@ const Popups = ({
         </HeaderButton>
         <Menu text="Tools">
           <MenuItem
-            underLineIndex={0}
-            buttonText="Alphabet"
-            setIframeCovered={setIframeCovered}
-            shortCutKey="a"
-            disableResize
-          >
-            <Alphabet />
-          </MenuItem>
-          <MenuItem
-            underLineIndex={0}
-            buttonText="Base Converter"
-            setIframeCovered={setIframeCovered}
-            shortCutKey="b"
-          >
-            <BaseConverter />
-          </MenuItem>
-          <MenuItem
-            buttonText="Caesar Cipher"
-            setIframeCovered={setIframeCovered}
-          >
-            <CaesarCipher />
-          </MenuItem>
-          <MenuItem
-            underLineIndex={0}
-            buttonText="Grid"
-            setIframeCovered={setIframeCovered}
-            shortCutKey="g"
-            disableResize
-          >
-            <GridPopup />
-          </MenuItem>
-          <MenuItem
-            underLineIndex={2}
-            buttonText="Text-Field Calc."
-            setIframeCovered={setIframeCovered}
-            shortCutKey="x"
-          >
-            <Calculator />
-          </MenuItem>
-          <MenuItem
-            underLineIndex={0}
-            buttonText="Timer"
-            setIframeCovered={setIframeCovered}
-            shortCutKey="t"
-            disableResize
-          >
-            <TimerPopup />
-          </MenuItem>
+            buttonText={NOTES_TOOL.title}
+            underLineIndex={NOTES_TOOL.underLineIndex}
+            onClick={() => openTool("notes")}
+          />
+          {(Object.keys(TOOLS) as ToolId[]).map((tool) => (
+            <MenuItem
+              key={tool}
+              buttonText={TOOLS[tool].title}
+              underLineIndex={TOOLS[tool].underLineIndex}
+              onClick={() => openTool(tool)}
+            />
+          ))}
         </Menu>
         <HeaderButton onClick={() => setfaqModalIsOpen(true)}>FAQ</HeaderButton>
         <EdgeworkModal

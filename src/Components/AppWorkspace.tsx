@@ -1,0 +1,256 @@
+import {
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Maximize2,
+  Minimize2,
+  PictureInPicture2,
+  SquareArrowDownLeft,
+  X,
+} from "lucide-react";
+import { ReactNode, RefObject } from "react";
+import {
+  Separator,
+  TabCloseButton,
+  TabNode,
+  TabRenderProps,
+  Workspace,
+  WorkspaceChangedMeta,
+  WorkspaceClassNames,
+  WorkspaceImperativeHandle,
+  useParentTabset,
+  useParentTabsetState,
+  useParentWorkspace,
+} from "react-resizable-panels";
+import { KTyNETabData } from "../Utils/Types";
+import {
+  isManualTab,
+  KTyNETabsetNode,
+  KTyNEWorkspaceModel,
+  MANUALS_TABSET_ID,
+  pinManual,
+} from "../Utils/WorkspaceUtils";
+import Notepad from "./Notepad";
+import { TOOLS } from "../Utils/Tools";
+
+// Defined outside of the component so tabsets don't re-render for them (see the Workspace docs)
+const classNames: WorkspaceClassNames = {
+  split: "ws-split",
+  tabset: "ws-tabset",
+  header: "ws-header",
+  tabList: "ws-tab-list",
+  tab: "ws-tab",
+  toolbar: "ws-toolbar",
+  tabPanels: "ws-tab-panels",
+  tabContent: "ws-tab-content",
+  dropIndicator: "ws-drop-indicator",
+  dragPreview: "ws-drag-preview",
+  floatingTabset: "ws-floating-tabset",
+};
+
+const Tab = ({
+  tab,
+  tabProps,
+}: {
+  tab: TabNode<KTyNETabData>;
+  tabProps: TabRenderProps;
+}) => {
+  const workspace = useParentWorkspace<KTyNETabData>();
+  const isPreview = isManualTab(tab) && !!tab.data.preview;
+
+  return (
+    <div
+      {...tabProps}
+      data-preview={isPreview || undefined}
+      title={
+        isPreview
+          ? `${tab.title} (preview, double-click to keep open)`
+          : tab.title
+      }
+      onPointerDown={(event) => {
+        // Middle-click closes the tab (in onAuxClick) rather than dragging it
+        if (event.button === 1) event.preventDefault();
+        else tabProps.onPointerDown?.(event);
+      }}
+      onAuxClick={(event) => {
+        if (event.button === 1 && !tab.disableClose)
+          workspace?.closeTab(tab.id);
+      }}
+      onDoubleClick={() => {
+        if (isPreview && workspace) pinManual(workspace, tab.id);
+      }}
+    >
+      <span className="ws-tab-title">{tab.title}</span>
+      <TabCloseButton className="ws-tab-close">
+        <X size={14} />
+      </TabCloseButton>
+    </div>
+  );
+};
+
+const ToolbarButton = ({
+  title,
+  onClick,
+  children,
+}: {
+  title: string;
+  onClick: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    type="button"
+    className="ws-toolbar-button"
+    title={title}
+    aria-label={title}
+    onClick={onClick}
+  >
+    {children}
+  </button>
+);
+
+const TabsetToolbar = ({ tabset }: { tabset: KTyNETabsetNode }) => {
+  const workspace = useParentWorkspace<KTyNETabData>();
+  const parentTabset = useParentTabset();
+  const state = useParentTabsetState();
+  if (!workspace || !parentTabset || !state) return null;
+
+  const selectedTabId = state.selectedTabId;
+  const holdsManuals =
+    tabset.id === MANUALS_TABSET_ID || tabset.tabs.some(isManualTab);
+
+  const dock = () => {
+    // Manuals go back into the main manuals tabset; anything else docks on the right
+    const model = workspace.getModel();
+    const manualsTabsetIsDocked =
+      tabset.id !== MANUALS_TABSET_ID &&
+      !model.floating?.some((floating) => floating.id === MANUALS_TABSET_ID);
+    if (holdsManuals && manualsTabsetIsDocked) {
+      workspace.moveTabset(tabset.id, {
+        tabsetId: MANUALS_TABSET_ID,
+        region: "center",
+      });
+    } else {
+      workspace.moveTabset(tabset.id, { edge: "right" });
+    }
+  };
+
+  return (
+    <>
+      {state.isFloating ? (
+        <ToolbarButton title="Dock" onClick={dock}>
+          <SquareArrowDownLeft size={16} />
+        </ToolbarButton>
+      ) : (
+        selectedTabId && (
+          <ToolbarButton
+            title="Float tab"
+            onClick={() => workspace.floatTab(selectedTabId)}
+          >
+            <PictureInPicture2 size={16} />
+          </ToolbarButton>
+        )
+      )}
+      {state.isCollapsible && (
+        <ToolbarButton
+          title={state.isCollapsed ? "Expand" : "Collapse"}
+          onClick={() =>
+            state.isCollapsed ? parentTabset.expand() : parentTabset.collapse()
+          }
+        >
+          {state.isCollapsed ? (
+            <ChevronsUpDown size={16} />
+          ) : (
+            <ChevronsDownUp size={16} />
+          )}
+        </ToolbarButton>
+      )}
+      {/* Maximizing re-parents the tabset's content, which reloads manuals' iframes (losing their state) */}
+      {!state.isRoot && !state.isFloating && !holdsManuals && (
+        <ToolbarButton
+          title={state.isMaximized ? "Restore" : "Maximize"}
+          onClick={() =>
+            state.isMaximized ? parentTabset.restore() : parentTabset.maximize()
+          }
+        >
+          {state.isMaximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+        </ToolbarButton>
+      )}
+    </>
+  );
+};
+
+const renderTab = (tab: TabNode<KTyNETabData>, props: TabRenderProps) => (
+  <Tab tab={tab} tabProps={props} />
+);
+
+const renderTabContent = (tab: TabNode<KTyNETabData>) => {
+  if (isManualTab(tab)) {
+    return (
+      <iframe
+        // A new reloadKey (e.g. from "Reset all") reloads the manual
+        key={tab.data.reloadKey}
+        src={tab.data.manualUrl}
+        title={tab.title}
+        className="block w-full h-full bg-white"
+      />
+    );
+  }
+  if (tab.data.kind === "tool") {
+    const { Component } = TOOLS[tab.data.tool];
+    // Tools are styled for a dark background (like the popups they used to be)
+    return (
+      <div className="h-full w-full overflow-auto bg-jet text-bg p-2">
+        <Component />
+      </div>
+    );
+  }
+  return <Notepad />;
+};
+
+const renderTabsetToolbar = (tabset: KTyNETabsetNode) => (
+  <TabsetToolbar tabset={tabset} />
+);
+
+const renderEmptyTabset = (tabset: KTyNETabsetNode) =>
+  tabset.id === MANUALS_TABSET_ID ? (
+    <div className="h-full w-full bg-[url(/images/web-background.jpg)]" />
+  ) : (
+    <div className="h-full w-full flex items-center justify-center text-gray-500">
+      Drag a tab here
+    </div>
+  );
+
+const renderSeparator = () => <Separator className="ws-separator" />;
+
+const AppWorkspace = ({
+  workspaceRef,
+  defaultModel,
+  onModelChanged,
+}: {
+  workspaceRef: RefObject<WorkspaceImperativeHandle<KTyNETabData> | null>;
+  defaultModel: KTyNEWorkspaceModel;
+  onModelChanged: (
+    model: KTyNEWorkspaceModel,
+    meta: WorkspaceChangedMeta
+  ) => void;
+}) => {
+  return (
+    <Workspace<KTyNETabData>
+      // Full width (rather than flex-1) so the sidebar shrinks to its minimum width
+      className="ws h-full w-full min-w-0"
+      classNames={classNames}
+      defaultModel={defaultModel}
+      onModelChanged={onModelChanged}
+      renderEmptyTabset={renderEmptyTabset}
+      renderSeparator={renderSeparator}
+      renderTab={renderTab}
+      renderTabContent={renderTabContent}
+      renderTabsetToolbar={renderTabsetToolbar}
+      tabRemovalSelectionBehavior="recent"
+      tabsetMinHeight="60px"
+      tabsetMinWidth="120px"
+      workspaceRef={workspaceRef}
+    />
+  );
+};
+
+export default AppWorkspace;

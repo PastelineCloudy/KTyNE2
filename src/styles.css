@@ -66,3 +66,170 @@
     border-color: rgba(237, 60, 6, 0.7);
   }
 }
+
+/* Workspace (react-resizable-panels) */
+.ws {
+  --ws-accent: rgb(237, 60, 6);
+  background: black;
+}
+
+.ws-separator {
+  background: black;
+  outline: none;
+  transition: background 150ms;
+}
+.ws-separator[aria-orientation="vertical"] {
+  width: 2px;
+}
+.ws-separator[aria-orientation="horizontal"] {
+  height: 2px;
+}
+.ws-separator:focus-visible,
+.ws-separator[data-separator="hover"],
+.ws-separator[data-separator="active"] {
+  background: var(--ws-accent);
+}
+
+.ws-tabset {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background: var(--color-bg);
+}
+
+.ws-header {
+  display: flex;
+  align-items: stretch;
+  min-height: 30px;
+  background: var(--color-jet);
+  color: var(--color-bg);
+}
+
+.ws-tab-list {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ws-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 0 4px 0 10px;
+  border-right: 1px solid black;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  outline: none;
+}
+.ws-tab:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.ws-tab[data-tab-selected] {
+  background: var(--color-bg);
+  color: black;
+}
+.ws-tabset[data-tabset-active] .ws-tab[data-tab-selected] {
+  box-shadow: inset 0 2px 0 var(--ws-accent);
+}
+.ws-tab:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--ws-accent);
+}
+.ws-tab[data-tab-dragging] {
+  opacity: 0.5;
+}
+.ws-tab[data-drop-before] {
+  box-shadow: inset 3px 0 0 var(--ws-accent);
+}
+.ws-tab[data-drop-after] {
+  box-shadow: inset -3px 0 0 var(--ws-accent);
+}
+
+.ws-tab-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Preview tabs are replaced by the next previewed manual (like VS Code) */
+.ws-tab[data-preview] .ws-tab-title {
+  font-style: italic;
+}
+
+.ws-tab-close {
+  display: flex;
+  padding: 1px;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+.ws-tab:hover .ws-tab-close,
+.ws-tab[data-tab-selected] .ws-tab-close {
+  opacity: 1;
+}
+.ws-tab-close:hover {
+  background: rgba(127, 127, 127, 0.35);
+}
+
+.ws-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+.ws-toolbar-button {
+  display: flex;
+  padding: 3px;
+  border-radius: 3px;
+  color: inherit;
+  cursor: pointer;
+}
+.ws-toolbar-button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ws-tab-panels {
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+}
+.ws-tab-content {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+
+.ws-drop-indicator {
+  background: rgba(237, 60, 6, 0.2);
+  border: 2px solid var(--ws-accent);
+  pointer-events: none;
+  transition: inset 120ms;
+}
+
+.ws-drag-preview {
+  padding: 4px 10px;
+  border: 2px solid var(--color-bg);
+  border-radius: 6px;
+  background: var(--color-jet);
+  color: var(--color-bg);
+  font-family: special-elite;
+  white-space: nowrap;
+}
+
+.ws-floating-tabset {
+  border: 2px solid black;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Iframes swallow pointer events, so turn them off while something is dragged over them */
+[data-iframes-covered] iframe,
+.ws:has([data-tab-dragging], [data-tabset-dragging], [data-floating-gesture])
+  iframe {
+  pointer-events: none;
+}

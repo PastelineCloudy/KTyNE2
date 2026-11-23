@@ -22,23 +22,35 @@ import {
   getFilteredMods,
   getManualUrl,
 } from "../Utils/ModSearchUtils";
+import { OpenManual } from "../Utils/Types";
 
 const modList = getFullModListKeys().sort();
+const newRepoTab: ModInfo = {
+  modName: "New Repo Tab",
+  manualUrl: "https://ktane.timwi.de/",
+};
 const maxListSize = 100;
+
+const getModInfoFromEvent = (e: MouseEvent): ModInfo | null => {
+  if (!e || !e.target) return null;
+  const htmlTarget = e.target as HTMLElement;
+  const modName = htmlTarget.dataset.modName;
+  const manualUrl = htmlTarget.dataset.manualUrl;
+  return modName && manualUrl ? { modName, manualUrl } : null;
+};
 
 const ModSearch = ({
   handleOpenMod,
+  handleReplaceMod,
   setIframeCovered,
   openManuals,
 }: {
-  handleOpenMod: (
-    modName: string,
-    manualUrl: string,
-    preventChange?: boolean
-  ) => void;
+  handleOpenMod: (modName: string, manualUrl: string, preview?: boolean) => void;
+  handleReplaceMod: (modName: string, manualUrl: string) => void;
   setIframeCovered: (bool: boolean) => void;
-  openManuals: string[];
+  openManuals: OpenManual[];
 }) => {
+  const openManualNames = openManuals.map((manual) => manual.modName);
   const [query, setQuery] = useState<string>("");
   const [isOpen, _setIsOpen] = useState<boolean>(false);
   const setIsOpen = useCallback(
@@ -79,26 +91,49 @@ const ModSearch = ({
     }, 10);
   }, [setIsOpen]);
 
+  // Opens a manual as a regular tab (e.g. on double-click or Enter).
+  // `replace` reloads an already open manual with this manual URL.
   const openMod = useCallback(
-    (modInfo: ModInfo, force: boolean = false) => {
+    (modInfo: ModInfo, replace: boolean = false) => {
       inputRef.current?.blur();
-      if (!force && openManuals.includes(modInfo.modName)) {
+      const alreadyOpen = openManuals.find(
+        (manual) => manual.modName === modInfo.modName
+      );
+      if (replace) {
+        handleReplaceMod(modInfo.modName, modInfo.manualUrl);
+      } else if (alreadyOpen && !alreadyOpen.preview) {
         setTryingToOpen(modInfo);
       } else {
+        // Keeps an open preview tab open
         handleOpenMod(modInfo.modName, modInfo.manualUrl);
       }
       resetModSearch();
     },
-    [handleOpenMod, openManuals, resetModSearch]
+    [handleOpenMod, handleReplaceMod, openManuals, resetModSearch]
+  );
+
+  // Opens a manual as a preview tab, which the next previewed manual replaces (like VS Code's single-click).
+  // The list stays open, so that other results can be previewed too.
+  const previewMod = useCallback(
+    (modInfo: ModInfo) => {
+      handleOpenMod(modInfo.modName, modInfo.manualUrl, true);
+      inputRef.current?.focus();
+    },
+    [handleOpenMod]
   );
 
   const handleSearchListItemClick = useCallback(
     (e: MouseEvent) => {
-      if (!e || !e.target) return;
-      const htmlTarget = e.target as HTMLElement;
-      const modName = htmlTarget.dataset.modName;
-      const manualUrl = htmlTarget.dataset.manualUrl;
-      if (modName && manualUrl) openMod({ modName, manualUrl });
+      const modInfo = getModInfoFromEvent(e);
+      if (modInfo) previewMod(modInfo);
+    },
+    [previewMod]
+  );
+
+  const handleSearchListItemDoubleClick = useCallback(
+    (e: MouseEvent) => {
+      const modInfo = getModInfoFromEvent(e);
+      if (modInfo) openMod(modInfo);
     },
     [openMod]
   );
@@ -178,6 +213,7 @@ const ModSearch = ({
                     key={modName}
                     modName={modName}
                     onClick={handleSearchListItemClick}
+                    onDoubleClick={handleSearchListItemDoubleClick}
                     bestMatchRef={i === bestMatchIndex ? bestMatchRef : null}
                     setAltManualSelection={setAltManualSelection}
                   />
@@ -186,12 +222,8 @@ const ModSearch = ({
               <SearchListItem
                 key={0}
                 modName={"New Repo Tab"}
-                onClick={() =>
-                  openMod({
-                    modName: "New Repo Tab",
-                    manualUrl: "https://ktane.timwi.de/",
-                  })
-                }
+                onClick={() => previewMod(newRepoTab)}
+                onDoubleClick={() => openMod(newRepoTab)}
               />
             )}
           </ul>
@@ -286,7 +318,10 @@ const ModSearch = ({
                 if (tryingToOpen)
                   openMod({
                     ...tryingToOpen,
-                    modName: getFinalModName(tryingToOpen.modName, openManuals),
+                    modName: getFinalModName(
+                      tryingToOpen.modName,
+                      openManualNames
+                    ),
                   });
               },
             },
@@ -304,11 +339,13 @@ const SearchListItem = memo(
   ({
     modName,
     onClick,
+    onDoubleClick,
     setAltManualSelection,
     bestMatchRef,
   }: {
     modName: string;
     onClick: (e: MouseEvent) => void;
+    onDoubleClick: (e: MouseEvent) => void;
     setAltManualSelection?: (val: string) => void;
     bestMatchRef?: Ref<HTMLLIElement>;
   }) => {
@@ -326,6 +363,7 @@ const SearchListItem = memo(
         >
           <div
             onClick={onClick}
+            onDoubleClick={onDoubleClick}
             data-mod-name={modName}
             data-manual-url={getManualUrl(modName)}
             className="grow"

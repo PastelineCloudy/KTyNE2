@@ -1,29 +1,59 @@
 import Sidebar from "./Sidebar";
-import { useCallback, useEffect, useState } from "react";
-import Manuals from "./Manuals";
-import Notepad from "./Notepad";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Header from "./Header";
-import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { getLocalStorageMap } from "../Utils/LocalStorageUtils";
-import { OpenManual } from "../Utils/Types";
+import { useWorkspaceRef, WorkspaceChangedMeta } from "react-resizable-panels";
+import { KTyNETabData, ToolId } from "../Utils/Types";
+import { NOTES_TOOL, TOOLS } from "../Utils/Tools";
 import { getManualUrl } from "../Utils/ModSearchUtils";
 import { Settings } from "lucide-react";
 import CustomDialog, { CustomDialogTitle } from "./CustomDialog";
 import SettingsPopup from "./SettingsPopup";
+import AppWorkspace from "./AppWorkspace";
+import {
+  closeAllManuals,
+  getMovedPreviewTabIds,
+  getOpenManuals,
+  KTyNEWorkspaceModel,
+  loadWorkspaceModel,
+  openManual,
+  openNotepad,
+  openTool,
+  pinManual,
+  reloadAllManuals,
+  replaceManual,
+  saveWorkspaceModel,
+  showTab,
+} from "../Utils/WorkspaceUtils";
 
 function App() {
-  const [currentManual, setCurrentManual] = useState<string | null>(null);
-  const [openManuals, setOpenManuals] = useState<Map<string, OpenManual>>(() =>
-    getLocalStorageMap<OpenManual>("KTyNE:openManuals")
-  );
+  const workspaceRef = useWorkspaceRef<KTyNETabData>();
+  // The whole workspace (open manuals, notepads, and their layout) is restored from localStorage
+  const [defaultModel] = useState(loadWorkspaceModel);
+  const [model, setModel] = useState<KTyNEWorkspaceModel>(defaultModel);
+  const modelRef = useRef(model);
   const [iframeCovered, setIframeCovered] = useState<boolean>(false);
 
-  useEffect(() => {
-    localStorage.setItem(
-      "KTyNE:openManuals",
-      JSON.stringify(Object.fromEntries(openManuals))
-    );
-  }, [openManuals]);
+  const handleModelChanged = useCallback(
+    (newModel: KTyNEWorkspaceModel, meta: WorkspaceChangedMeta) => {
+      const previous = modelRef.current;
+      modelRef.current = newModel;
+      setModel(newModel);
+      saveWorkspaceModel(newModel);
+
+      if (meta.isUserInteraction) {
+        const movedPreviewTabIds = getMovedPreviewTabIds(previous, newModel);
+        if (movedPreviewTabIds.length > 0) {
+          // Don't change the model while the workspace is reporting a change
+          queueMicrotask(() => {
+            const workspace = workspaceRef.current;
+            if (workspace)
+              movedPreviewTabIds.forEach((id) => pinManual(workspace, id));
+          });
+        }
+      }
+    },
+    [workspaceRef]
+  );
 
   // Confirmation before page close
   useEffect(() => {
@@ -45,80 +75,102 @@ function App() {
     };
   }, []);
 
-  const memoizedHandleModClose = useCallback(
-    (modToClose: string, isCurrent: boolean) => {
-      if (isCurrent) {
-        setCurrentManual(null);
-      }
-
-      const newManualList = new Map<string, OpenManual>(openManuals);
-      if (newManualList.delete(modToClose)) {
-        setOpenManuals(newManualList);
-      }
-    },
-    [openManuals]
-  );
-
-  const closeAllManuals = () => {
-    setCurrentManual(null);
-    setOpenManuals(new Map<string, OpenManual>());
-  };
-
-  const resetAllManuals = () => {
-    setCurrentManual(null);
-    const newOpenManuals = new Map<string, OpenManual>();
-    openManuals.forEach((value, key) => {
-      newOpenManuals.set(key, {
-        id: String(crypto.randomUUID()),
-        manualUrl: value.manualUrl,
-      });
-    });
-    setCurrentManual(null);
-    setOpenManuals(newOpenManuals);
-  };
-
-  const memoizedHandleModChange = useCallback(
-    (modName: string, isCurrent: boolean): void => {
-      if (isCurrent) setCurrentManual(null);
-      else setCurrentManual(modName);
-    },
-    []
+  const openManuals = useMemo(
+    () => getOpenManuals(model).sort((a, b) => a.openedAt - b.openedAt),
+    [model]
   );
 
   const handleOpenMod = useCallback(
-    (modName: string, manualUrl: string, preventChange: boolean = false) => {
-      if (!manualUrl) manualUrl = getManualUrl(modName);
-      const modLimit = 250;
-      const modsOpen = openManuals.size;
-      if (modsOpen >= modLimit) {
-        const lastVal = openManuals.keys().next().value;
-        let warnMessage = "Mod limit reached.";
-
-        if (lastVal) {
-          if (currentManual === lastVal) setCurrentManual(null);
-          if (openManuals.delete(lastVal))
-            warnMessage += ` Closing oldest mod (${lastVal})`;
-        }
-        console.warn(warnMessage);
-      }
-      const newOpenManuals = new Map<string, OpenManual>(openManuals).set(
+    (modName: string, manualUrl: string, preview: boolean = false) => {
+      const workspace = workspaceRef.current;
+      if (!workspace) return;
+      openManual(
+        workspace,
         modName,
-        {
-          id: String(crypto.randomUUID()),
-          manualUrl: manualUrl,
-        }
+        manualUrl || getManualUrl(modName),
+        preview
       );
-      if (!preventChange) setCurrentManual(modName);
-      setOpenManuals(newOpenManuals);
     },
-    [currentManual, openManuals]
+    [workspaceRef]
   );
+
+  const handleReplaceMod = useCallback(
+    (modName: string, manualUrl: string) => {
+      const workspace = workspaceRef.current;
+      if (workspace)
+        replaceManual(workspace, modName, manualUrl || getManualUrl(modName));
+    },
+    [workspaceRef]
+  );
+
+  const handleModChange = useCallback(
+    (tabId: string) => {
+      if (workspaceRef.current) showTab(workspaceRef.current, tabId);
+    },
+    [workspaceRef]
+  );
+
+  const handleModClose = useCallback(
+    (tabId: string) => workspaceRef.current?.closeTab(tabId),
+    [workspaceRef]
+  );
+
+  const handleModPin = useCallback(
+    (tabId: string) => {
+      if (workspaceRef.current) pinManual(workspaceRef.current, tabId);
+    },
+    [workspaceRef]
+  );
+
+  const handleCloseAllManuals = useCallback(() => {
+    if (workspaceRef.current) closeAllManuals(workspaceRef.current);
+  }, [workspaceRef]);
+
+  const handleResetAllManuals = useCallback(() => {
+    if (workspaceRef.current) reloadAllManuals(workspaceRef.current);
+  }, [workspaceRef]);
+
+  const handleOpenTool = useCallback(
+    (tool: ToolId | "notes") => {
+      const workspace = workspaceRef.current;
+      if (!workspace) return;
+      if (tool === "notes") openNotepad(workspace);
+      else openTool(workspace, tool);
+    },
+    [workspaceRef]
+  );
+
+  // Alt+key opens a tool (or shows it, if it's already open)
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (!event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === NOTES_TOOL.shortCutKey) {
+        event.preventDefault();
+        handleOpenTool("notes");
+        return;
+      }
+      const tool = (Object.keys(TOOLS) as ToolId[]).find(
+        (tool) => TOOLS[tool].shortCutKey === key
+      );
+      if (tool) {
+        event.preventDefault();
+        handleOpenTool(tool);
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, [handleOpenTool]);
 
   const [settingsDialog, setSettingsDialog] = useState(false);
 
   return (
-    <div className="h-screen flex flex-col font-[special-elite] relative overflow-hidden no-scrollbar">
-      <Header setIframeCovered={setIframeCovered} />
+    <div
+      className="h-screen flex flex-col font-[special-elite] relative overflow-hidden no-scrollbar"
+      // Lets the mod search list close when a manual is clicked (iframes would otherwise swallow the click)
+      data-iframes-covered={iframeCovered || undefined}
+    >
+      <Header openTool={handleOpenTool} />
       <Settings
         className="absolute fill-white top-1 right-1 opacity-15 hover:opacity-100 hover:cursor-pointer"
         onClick={() => setSettingsDialog(true)}
@@ -135,31 +187,20 @@ function App() {
       <main className="flex-1 flex bg-(--color-bg) overflow-hidden">
         <Sidebar
           handleOpenMod={handleOpenMod}
+          handleReplaceMod={handleReplaceMod}
           setIframeCovered={setIframeCovered}
-          openManuals={Array.from(openManuals.keys())}
-          currentManual={currentManual}
-          handleModChange={memoizedHandleModChange}
-          handleModClose={memoizedHandleModClose}
-          closeAllManuals={closeAllManuals}
-          resetAllManuals={resetAllManuals}
+          openManuals={openManuals}
+          handleModChange={handleModChange}
+          handleModClose={handleModClose}
+          handleModPin={handleModPin}
+          closeAllManuals={handleCloseAllManuals}
+          resetAllManuals={handleResetAllManuals}
         />
-        <PanelGroup direction="horizontal">
-          <Panel
-            defaultSize={55}
-            className="border-l-2 border-r-2 border-black"
-            id="manual-window"
-          >
-            <Manuals
-              currentManual={currentManual}
-              openManuals={openManuals}
-              covered={iframeCovered}
-            />
-          </Panel>
-          <PanelResizeHandle />
-          <Panel collapsible minSize={5} maxSize={95} id="notepad-window">
-            <Notepad />
-          </Panel>
-        </PanelGroup>
+        <AppWorkspace
+          workspaceRef={workspaceRef}
+          defaultModel={defaultModel}
+          onModelChanged={handleModelChanged}
+        />
       </main>
     </div>
   );

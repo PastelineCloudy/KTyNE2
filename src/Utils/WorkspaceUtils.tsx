@@ -1,0 +1,442 @@
+import {
+  normalizeWorkspaceModel,
+  TabNode,
+  TabsetNode,
+  WorkspaceImperativeHandle,
+  WorkspaceModel,
+  WorkspaceModelInput,
+  WorkspaceNode,
+} from "react-resizable-panels";
+import { KTyNETabData, ManualTabData, OpenManual, ToolId } from "./Types";
+import { isToolId, TOOLS } from "./Tools";
+
+type KTyNEWorkspaceModel = WorkspaceModel<KTyNETabData>;
+type KTyNETabNode = TabNode<KTyNETabData>;
+type KTyNETabsetNode = TabsetNode<KTyNETabData>;
+
+const WORKSPACE_STORAGE_KEY = "KTyNE:workspace";
+/** Saved by versions before the workspace layout; migrated on first load. */
+const LEGACY_OPEN_MANUALS_STORAGE_KEY = "KTyNE:openManuals";
+
+/** The tabset manuals open in by default. It's kept (showing a placeholder) when it has no tabs. */
+const MANUALS_TABSET_ID = "manuals";
+const MANUAL_TAB_PREFIX = "manual:";
+
+const manualTabId = (modName: string) => `${MANUAL_TAB_PREFIX}${modName}`;
+
+const isManualTab = (
+  tab: KTyNETabNode
+): tab is TabNode<ManualTabData> & { title: string } =>
+  tab.data.kind === "manual";
+
+const createManualTab = (
+  modName: string,
+  manualUrl: string,
+  preview: boolean
+): TabNode<ManualTabData> => ({
+  id: manualTabId(modName),
+  title: modName,
+  data: {
+    kind: "manual",
+    manualUrl,
+    reloadKey: crypto.randomUUID(),
+    preview: preview || undefined,
+    openedAt: Date.now(),
+  },
+});
+
+const NOTEPAD_TITLE_PREFIX = "Notes ";
+
+const createNotepadTab = (title: string): TabNode<KTyNETabData> => ({
+  id: `notepad:${crypto.randomUUID()}`,
+  title,
+  data: { kind: "notepad" },
+});
+
+const toolTabId = (tool: ToolId) => `tool:${tool}`;
+/** All tabsets: those in the layout (in order), followed by floating tabsets. */
+const getTabsets = (model: KTyNEWorkspaceModel): KTyNETabsetNode[] => {
+  const tabsets: KTyNETabsetNode[] = [];
+  const visit = (node: WorkspaceNode<KTyNETabData>) => {
+    if (node.type === "tabset") tabsets.push(node);
+    else node.children.forEach(visit);
+  };
+  visit(model.root);
+  return tabsets.concat(model.floating ?? []);
+};
+
+const findTab = (model: KTyNEWorkspaceModel, tabId: string) => {
+  for (const tabset of getTabsets(model)) {
+    const tab = tabset.tabs.find((tab) => tab.id === tabId);
+    if (tab) return { tab, tabset };
+  }
+  return undefined;
+};
+
+const getManualTabs = (model: KTyNEWorkspaceModel) =>
+  getTabsets(model).flatMap((tabset) => tabset.tabs.filter(isManualTab));
+
+const getOpenManuals = (model: KTyNEWorkspaceModel): OpenManual[] =>
+  getTabsets(model).flatMap((tabset) =>
+    tabset.tabs.filter(isManualTab).map((tab) => ({
+      modName: tab.title,
+      tabId: tab.id,
+      preview: !!tab.data.preview,
+      selected: tabset.selectedId === tab.id,
+      openedAt: tab.data.openedAt,
+    }))
+  );
+
+/**
+ * The tabset a newly opened manual goes into: the active tabset if it holds manuals
+ * (like VS Code's active editor group), otherwise the main manuals tabset.
+ */
+const pickManualTabset = (
+  model: KTyNEWorkspaceModel,
+  activeTabsetId: string | undefined
+): KTyNETabsetNode => {
+  const tabsets = getTabsets(model);
+  const holdsManuals = (tabset: KTyNETabsetNode) =>
+    tabset.id === MANUALS_TABSET_ID || tabset.tabs.some(isManualTab);
+
+  const active = tabsets.find((tabset) => tabset.id === activeTabsetId);
+  if (active && holdsManuals(active)) return active;
+
+  return tabsets.find(holdsManuals) ?? tabsets[0];
+};
+
+const loadLegacyManualTabs = (): TabNode<ManualTabData>[] => {
+  try {
+    const raw = localStorage.getItem(LEGACY_OPEN_MANUALS_STORAGE_KEY);
+    if (!raw) return [];
+    const legacy = JSON.parse(raw) as Record<string, { manualUrl?: unknown }>;
+    return Object.entries(legacy)
+      .filter(([, value]) => typeof value?.manualUrl === "string")
+      .map(([modName, value], i) => {
+        const tab = createManualTab(modName, value.manualUrl as string, false);
+        tab.data.openedAt += i; // keep the old open order
+        return tab;
+      });
+  } catch {
+    return [];
+  }
+};
+
+const createDefaultModel = (
+  manualTabs: TabNode<KTyNETabData>[]
+): WorkspaceModelInput<KTyNETabData> => ({
+  version: 1,
+  root: {
+    type: "split",
+    orientation: "horizontal",
+    children: [
+      {
+        type: "tabset",
+        id: MANUALS_TABSET_ID,
+        size: 55,
+        minWidth: "300px",
+        keepWhenEmpty: true,
+        selectedId: manualTabs[0]?.id,
+        tabs: manualTabs,
+      },
+      {
+        type: "split",
+        orientation: "vertical",
+        size: 45,
+        children: [
+          {
+            type: "split",
+            orientation: "horizontal",
+            size: 75,
+            children: [
+              {
+                type: "tabset",
+                id: "notes-top-left",
+                tabs: [createNotepadTab("Notes 1")],
+              },
+              {
+                type: "tabset",
+                id: "notes-top-right",
+                collapsible: true,
+                tabs: [createNotepadTab("Notes 2")],
+              },
+            ],
+          },
+          {
+            type: "tabset",
+            id: "notes-bottom",
+            size: 25,
+            collapsible: true,
+            tabs: [createNotepadTab("Notes 3"), createNotepadTab("Notes 4")],
+          },
+        ],
+      },
+    ],
+  },
+});
+
+/** Drops tabs whose saved data isn't valid (e.g. hand-edited or from a newer version). */
+const validateTab = (tab: KTyNETabNode): KTyNETabNode | null => {
+  const data = tab.data as Partial<KTyNETabData> | undefined;
+  if (data?.kind === "manual" && typeof data.manualUrl === "string") {
+    return {
+      ...tab,
+      title: tab.title ?? tab.id.slice(MANUAL_TAB_PREFIX.length),
+      data: {
+        kind: "manual",
+        manualUrl: data.manualUrl,
+        reloadKey: data.reloadKey || crypto.randomUUID(),
+        preview: data.preview || undefined,
+        openedAt: typeof data.openedAt === "number" ? data.openedAt : 0,
+      },
+    };
+  }
+  if (data?.kind === "notepad") {
+    // Notepads used to be fixed (and couldn't be closed)
+    return { ...tab, disableClose: undefined, data: { kind: "notepad" } };
+  }
+  if (data?.kind === "tool" && isToolId(data.tool)) {
+    return { ...tab, title: TOOLS[data.tool].title };
+  }
+  return null;
+};
+
+const loadWorkspaceModel = (): KTyNEWorkspaceModel => {
+  try {
+    const raw = localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (raw) {
+      const model = normalizeWorkspaceModel<KTyNETabData>(JSON.parse(raw), {
+        mapTab: validateTab,
+      });
+      if (model) return model;
+    }
+  } catch (error) {
+    console.warn("Couldn't restore the saved workspace", error);
+  }
+
+  return normalizeWorkspaceModel<KTyNETabData>(
+    createDefaultModel(loadLegacyManualTabs())
+  )!;
+};
+
+const saveWorkspaceModel = (model: KTyNEWorkspaceModel) => {
+  // The legacy key is left alone (it's only read when there's no saved workspace),
+  // so going back to an older version doesn't lose its open manuals
+  localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(model));
+};
+
+type KTyNEWorkspaceHandle = WorkspaceImperativeHandle<KTyNETabData>;
+
+const MOD_LIMIT = 250;
+
+/** Turns a preview tab into a regular tab, so the next previewed manual doesn't replace it. */
+const pinManual = (workspace: KTyNEWorkspaceHandle, tabId: string) => {
+  const tab = findTab(workspace.getModel(), tabId)?.tab;
+  if (tab && isManualTab(tab) && tab.data.preview) {
+    workspace.updateTab(tabId, { data: { ...tab.data, preview: undefined } });
+  }
+};
+
+/** Selects a tab, expanding its tabset if it's collapsed. */
+const showTab = (workspace: KTyNEWorkspaceHandle, tabId: string) => {
+  const found = findTab(workspace.getModel(), tabId);
+  if (!found) return;
+  if (found.tabset.collapsed) workspace.expandTabset(found.tabset.id);
+  workspace.selectTab(tabId);
+};
+
+/**
+ * Opens a manual, or shows it if it's already open.
+ *
+ * Like VS Code, a preview tab (`preview: true`) replaces the preview tab already in its tabset
+ * (if there is one); opening a manual that's being previewed without `preview` keeps it open.
+ */
+const openManual = (
+  workspace: KTyNEWorkspaceHandle,
+  modName: string,
+  manualUrl: string,
+  preview: boolean
+) => {
+  const model = workspace.getModel();
+  const tabId = manualTabId(modName);
+
+  if (findTab(model, tabId)) {
+    if (!preview) pinManual(workspace, tabId);
+    showTab(workspace, tabId);
+    return;
+  }
+
+  const tabset = pickManualTabset(model, workspace.getActiveTabsetId());
+  const tab = createManualTab(modName, manualUrl, preview);
+
+  const previewTab = preview
+    ? tabset.tabs.find((tab) => isManualTab(tab) && tab.data.preview)
+    : undefined;
+  if (previewTab) {
+    // Add the new tab before closing the old one, so the tabset isn't removed for being empty
+    workspace.addTab(tab, {
+      tabsetId: tabset.id,
+      index: tabset.tabs.indexOf(previewTab) + 1,
+    });
+    workspace.closeTab(previewTab.id);
+  } else {
+    const manualTabs = getManualTabs(model);
+    if (manualTabs.length >= MOD_LIMIT) {
+      const oldest = manualTabs.reduce((a, b) =>
+        a.data.openedAt <= b.data.openedAt ? a : b
+      );
+      workspace.closeTab(oldest.id);
+      console.warn(`Mod limit reached. Closing oldest mod (${oldest.title})`);
+    }
+    workspace.addTab(tab, { tabsetId: tabset.id });
+  }
+  if (tabset.collapsed) workspace.expandTabset(tabset.id);
+};
+
+/** Reloads an open manual with a (possibly different) manual URL. */
+const replaceManual = (
+  workspace: KTyNEWorkspaceHandle,
+  modName: string,
+  manualUrl: string
+) => {
+  const tabId = manualTabId(modName);
+  const tab = findTab(workspace.getModel(), tabId)?.tab;
+  if (!tab || !isManualTab(tab)) {
+    openManual(workspace, modName, manualUrl, false);
+    return;
+  }
+  workspace.updateTab(tabId, {
+    data: {
+      ...tab.data,
+      manualUrl,
+      reloadKey: crypto.randomUUID(),
+      preview: undefined,
+    },
+  });
+  showTab(workspace, tabId);
+};
+
+const closeAllManuals = (workspace: KTyNEWorkspaceHandle) => {
+  getManualTabs(workspace.getModel()).forEach((tab) =>
+    workspace.closeTab(tab.id)
+  );
+};
+
+const reloadAllManuals = (workspace: KTyNEWorkspaceHandle) => {
+  getManualTabs(workspace.getModel()).forEach((tab) =>
+    workspace.updateTab(tab.id, {
+      data: { ...tab.data, reloadKey: crypto.randomUUID() },
+    })
+  );
+};
+
+/**
+ * Preview tabs the user moved to another tabset (or floated), which should be kept open
+ * (as in VS Code, where dragging a preview tab keeps it).
+ */
+const getMovedPreviewTabIds = (
+  previous: KTyNEWorkspaceModel,
+  next: KTyNEWorkspaceModel
+) =>
+  getTabsets(next).flatMap((tabset) =>
+    tabset.tabs
+      .filter((tab) => isManualTab(tab) && tab.data.preview)
+      .filter((tab) => {
+        const before = findTab(previous, tab.id);
+        return before && before.tabset.id !== tabset.id;
+      })
+      .map((tab) => tab.id)
+  );
+
+/** A tabset in the layout (not floating) to add a tab to before moving it elsewhere. */
+const getDockedTabset = (workspace: KTyNEWorkspaceHandle) => {
+  const model = workspace.getModel();
+  const floatingIds = new Set(model.floating?.map((tabset) => tabset.id));
+  const docked = getTabsets(model).filter((tabset) => !floatingIds.has(tabset.id));
+  const activeId = workspace.getActiveTabsetId();
+  return docked.find((tabset) => tabset.id === activeId) ?? docked[0];
+};
+
+/**
+ * Opens a tool in a floating tabset (like the popups tools used to open in),
+ * or shows it if it's already open.
+ */
+const openTool = (workspace: KTyNEWorkspaceHandle, tool: ToolId) => {
+  const tabId = toolTabId(tool);
+  if (findTab(workspace.getModel(), tabId)) {
+    showTab(workspace, tabId);
+    return;
+  }
+
+  const { title, width, height } = TOOLS[tool];
+  workspace.addTab(
+    { id: tabId, title, data: { kind: "tool", tool } },
+    { tabsetId: getDockedTabset(workspace).id, select: false }
+  );
+  // Cascade tools so that they don't open exactly on top of each other
+  // (the workspace moves them back inside if this doesn't fit)
+  const offset = 32 * (workspace.getModel().floating?.length ?? 0);
+  workspace.floatTab(tabId, { x: 24 + offset, y: 24 + offset, width, height });
+};
+
+/**
+ * Opens a new notepad beside the other notepads
+ * (in the active tabset if it has notepads), or on the right if there aren't any.
+ */
+const openNotepad = (workspace: KTyNEWorkspaceHandle) => {
+  const model = workspace.getModel();
+  const tabsets = getTabsets(model);
+  const notepadTabs = tabsets.flatMap((tabset) =>
+    tabset.tabs.filter((tab) => tab.data.kind === "notepad")
+  );
+
+  // Number it after the lowest number that isn't taken
+  const titles = new Set(notepadTabs.map((tab) => tab.title));
+  let number = 1;
+  while (titles.has(`${NOTEPAD_TITLE_PREFIX}${number}`)) number++;
+  const tab = createNotepadTab(`${NOTEPAD_TITLE_PREFIX}${number}`);
+
+  const holdsNotepads = (tabset: KTyNETabsetNode) =>
+    tabset.tabs.some((tab) => tab.data.kind === "notepad");
+  const activeId = workspace.getActiveTabsetId();
+  const active = tabsets.find((tabset) => tabset.id === activeId);
+  const tabset = active && holdsNotepads(active) ? active : tabsets.find(holdsNotepads);
+
+  if (tabset) {
+    workspace.addTab(tab, { tabsetId: tabset.id });
+    if (tabset.collapsed) workspace.expandTabset(tabset.id);
+  } else {
+    workspace.addTab(tab, {
+      tabsetId: getDockedTabset(workspace).id,
+      select: false,
+    });
+    workspace.moveTab(tab.id, { edge: "right" });
+  }
+};
+
+export {
+  closeAllManuals,
+  getMovedPreviewTabIds,
+  openManual,
+  openNotepad,
+  openTool,
+  pinManual,
+  reloadAllManuals,
+  replaceManual,
+  showTab,
+};
+export type { KTyNEWorkspaceHandle };
+
+export {
+  createManualTab,
+  findTab,
+  getManualTabs,
+  getOpenManuals,
+  isManualTab,
+  loadWorkspaceModel,
+  manualTabId,
+  MANUALS_TABSET_ID,
+  pickManualTabset,
+  saveWorkspaceModel,
+};
+export type { KTyNETabNode, KTyNETabsetNode, KTyNEWorkspaceModel };

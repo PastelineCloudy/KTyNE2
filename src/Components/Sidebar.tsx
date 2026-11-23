@@ -4,6 +4,7 @@ import { ArrowDown01, ArrowDownAZ, ArrowUp, Pin, PinOff } from "lucide-react";
 import OptionPopup from "./OptionPopup";
 import { getFilteredMods } from "../Utils/ModSearchUtils";
 import ModSearch from "./ModSearch";
+import { OpenManual } from "../Utils/Types";
 
 const localStorageFilterPrefenceRaw = localStorage.getItem(
   "KTyNE:sidebarFilterPreference"
@@ -14,24 +15,23 @@ const localStorageFilterPrefence = localStorageFilterPrefenceRaw
 
 const Sidebar = ({
   handleOpenMod,
+  handleReplaceMod,
   setIframeCovered,
   openManuals,
-  currentManual,
   handleModChange,
   handleModClose,
+  handleModPin,
   closeAllManuals,
   resetAllManuals,
 }: {
-  handleOpenMod: (
-    modName: string,
-    manualUrl: string,
-    preventChange?: boolean
-  ) => void;
+  handleOpenMod: (modName: string, manualUrl: string, preview?: boolean) => void;
+  handleReplaceMod: (modName: string, manualUrl: string) => void;
   setIframeCovered: (bool: boolean) => void;
-  openManuals: string[];
-  currentManual: string | null;
-  handleModChange: (modName: string, isCurrent: boolean) => void;
-  handleModClose: (modName: string, isCurrent: boolean) => void;
+  /** Sorted by open order */
+  openManuals: OpenManual[];
+  handleModChange: (tabId: string) => void;
+  handleModClose: (tabId: string) => void;
+  handleModPin: (tabId: string) => void;
   closeAllManuals: () => void;
   resetAllManuals: () => void;
 }) => {
@@ -52,7 +52,14 @@ const Sidebar = ({
     setFilterAlpha(newVal);
   };
 
-  const manualList = getFilteredMods(openManuals, filter, filterAlpha);
+  const openManualsByName = new Map(
+    openManuals.map((manual) => [manual.modName, manual])
+  );
+  const manualList = getFilteredMods(
+    openManuals.map((manual) => manual.modName),
+    filter,
+    filterAlpha
+  );
   const sidebarRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -77,6 +84,7 @@ const Sidebar = ({
     >
       <ModSearch
         handleOpenMod={handleOpenMod}
+        handleReplaceMod={handleReplaceMod}
         setIframeCovered={setIframeCovered}
         openManuals={openManuals}
       />
@@ -98,15 +106,21 @@ const Sidebar = ({
       >
         <ul className="flex-1 overflow-scroll no-scrollbar">
           {manualList && manualList.length > 0 ? (
-            manualList.map((modName) => (
-              <SidebarButton
-                key={modName}
-                modName={modName}
-                isCurrentManual={currentManual === modName}
-                handleModChange={handleModChange}
-                handleModClose={handleModClose}
-              />
-            ))
+            manualList.map((modName) => {
+              const manual = openManualsByName.get(modName)!;
+              return (
+                <SidebarButton
+                  key={manual.tabId}
+                  modName={modName}
+                  tabId={manual.tabId}
+                  isCurrentManual={manual.selected}
+                  isPreview={manual.preview}
+                  handleModChange={handleModChange}
+                  handleModClose={handleModClose}
+                  handleModPin={handleModPin}
+                />
+              );
+            })
           ) : (
             <div className="text-center">
               <ArrowUp className="ml-auto mr-auto" />
