@@ -206,7 +206,8 @@ const ManualFrame = ({ title, data }: { title: string; data: ManualTabData }) =>
 const renderTabContent = (tab: TabNode<KTyNETabData>) => {
   if (isManualTab(tab)) return <ManualFrame title={tab.title} data={tab.data} />;
   if (tab.data.kind === "tool") {
-    const { Component } = TOOLS[tab.data.tool];
+    const { Component, fullBleed } = TOOLS[tab.data.tool];
+    if (fullBleed) return <Component />;
     // Tools are styled for a dark background (like the popups they used to be)
     return (
       <div className="h-full w-full overflow-auto bg-jet text-bg p-2">

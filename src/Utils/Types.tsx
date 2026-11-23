@@ -4,6 +4,7 @@ type ToolId =
   | "caesarCipher"
   | "grid"
   | "calculator"
+  | "calculatorV2"
   | "timer";
 
 type ManualTabData = {

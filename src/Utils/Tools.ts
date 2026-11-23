@@ -4,6 +4,7 @@ import Alphabet from "../Components/Alphabet";
 import BaseConverter from "../Components/BaseConverter";
 import CaesarCipher from "../Components/CaesarCipher";
 import Calculator from "../Components/Calculator";
+import CalculatorV2 from "../Components/CalculatorV2";
 import GridPopup from "../Components/GridPopup";
 import TimerPopup from "../Components/Timer";
 
@@ -16,6 +17,8 @@ type ToolInfo = {
   width: number;
   height: number;
   Component: ComponentType;
+  /** The tool fills its tab (no padding or dark background, e.g. for an embedded page). */
+  fullBleed?: boolean;
 };
 
 /** Tools in the order they're listed in the Tools menu. */
@@ -57,6 +60,15 @@ const TOOLS: Record<ToolId, ToolInfo> = {
     width: 380,
     height: 260,
     Component: Calculator,
+  },
+  calculatorV2: {
+    title: "Text-Field Calc. v2",
+    underLineIndex: 17,
+    shortCutKey: "v",
+    width: 560,
+    height: 360,
+    Component: CalculatorV2,
+    fullBleed: true,
   },
   timer: {
     title: "Timer",
