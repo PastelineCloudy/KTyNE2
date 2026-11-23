@@ -397,25 +397,21 @@ const getDockedTabset = (workspace: KTyNEWorkspaceHandle) => {
 };
 
 /**
- * Opens a tool in a floating tabset (like the popups tools used to open in),
- * or shows it if it's already open.
+ * Opens a tool in a tabset
  */
 const openTool = (workspace: KTyNEWorkspaceHandle, tool: ToolId) => {
-  const tabId = toolTabId(tool);
-  if (findTab(workspace.getModel(), tabId)) {
-    showTab(workspace, tabId);
-    return;
+  let tabId = toolTabId(tool);
+  let suffix = 0; 
+  while (findTab(workspace.getModel(), tabId)) {
+    suffix += 1;
+    tabId = toolTabId(tool) + "_" + suffix;
   }
 
-  const { title, width, height } = TOOLS[tool];
+  const { title } = TOOLS[tool];
   workspace.addTab(
     { id: tabId, title, data: { kind: "tool", tool } },
-    { tabsetId: getDockedTabset(workspace).id, select: false }
+    { tabsetId: getDockedTabset(workspace).id }
   );
-  // Cascade tools so that they don't open exactly on top of each other
-  // (the workspace moves them back inside if this doesn't fit)
-  const offset = 32 * (workspace.getModel().floating?.length ?? 0);
-  workspace.floatTab(tabId, { x: 24 + offset, y: 24 + offset, width, height });
 };
 
 /**
