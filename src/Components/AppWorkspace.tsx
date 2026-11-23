@@ -7,7 +7,7 @@ import {
   SquareArrowDownLeft,
   X,
 } from "lucide-react";
-import { ReactNode, RefObject } from "react";
+import { ReactNode, RefObject, useState } from "react";
 import {
   Separator,
   TabCloseButton,
@@ -18,10 +18,11 @@ import {
   WorkspaceClassNames,
   WorkspaceImperativeHandle,
   useParentTabset,
+  useParentTabState,
   useParentTabsetState,
   useParentWorkspace,
 } from "react-resizable-panels";
-import { KTyNETabData } from "../Utils/Types";
+import { KTyNETabData, ManualTabData } from "../Utils/Types";
 import {
   isManualTab,
   KTyNETabsetNode,
@@ -182,18 +183,28 @@ const renderTab = (tab: TabNode<KTyNETabData>, props: TabRenderProps) => (
   <Tab tab={tab} tabProps={props} />
 );
 
+/**
+ * A manual's iframe, which only loads once its tab is first shown (so opening a mission's
+ * manuals, or restoring a big workspace, doesn't load them all at once).
+ */
+const ManualFrame = ({ title, data }: { title: string; data: ManualTabData }) => {
+  const isVisible = useParentTabState()?.isVisible ?? true;
+  const [hasBeenShown, setHasBeenShown] = useState(isVisible);
+  if (isVisible && !hasBeenShown) setHasBeenShown(true);
+  if (!hasBeenShown) return null;
+  return (
+    <iframe
+      // A new reloadKey (e.g. from "Reset all") reloads the manual
+      key={data.reloadKey}
+      src={data.manualUrl}
+      title={title}
+      className="block w-full h-full bg-white"
+    />
+  );
+};
+
 const renderTabContent = (tab: TabNode<KTyNETabData>) => {
-  if (isManualTab(tab)) {
-    return (
-      <iframe
-        // A new reloadKey (e.g. from "Reset all") reloads the manual
-        key={tab.data.reloadKey}
-        src={tab.data.manualUrl}
-        title={tab.title}
-        className="block w-full h-full bg-white"
-      />
-    );
-  }
+  if (isManualTab(tab)) return <ManualFrame title={tab.title} data={tab.data} />;
   if (tab.data.kind === "tool") {
     const { Component } = TOOLS[tab.data.tool];
     // Tools are styled for a dark background (like the popups they used to be)
