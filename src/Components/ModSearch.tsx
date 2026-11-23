@@ -17,14 +17,13 @@ import {
   ModInfo,
   parseAlternativeManualName,
   setDefaultManualUrl,
-  getFullModListKeys,
+  useModList,
   getAlternateManualList,
   getFilteredMods,
   getManualUrl,
 } from "../Utils/ModSearchUtils";
 import { OpenManual } from "../Utils/Types";
 
-const modList = getFullModListKeys().sort();
 const newRepoTab: ModInfo = {
   modName: "New Repo Tab",
   manualUrl: "https://ktane.timwi.de/",
@@ -50,6 +49,7 @@ const ModSearch = ({
   setIframeCovered: (bool: boolean) => void;
   openManuals: OpenManual[];
 }) => {
+  const modList = useModList();
   const openManualNames = openManuals.map((manual) => manual.modName);
   const [query, setQuery] = useState<string>("");
   const [isOpen, _setIsOpen] = useState<boolean>(false);

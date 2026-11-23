@@ -28,16 +28,6 @@ const Faq = () => {
         It's a mix of the acronym KTaNE (Keep Talking and Nobody Explodes) and
         my name ("Ty").
       </Answer>
-      <Question>I don't see a new mod in the mod list?</Question>
-      <Answer>
-        The modlist on KTyNE is currently updated manually. If a new mod was
-        published to the repo after the latest KTyNE mod sync, it will not be on
-        the KTyNE list. However, if there are no search results for a manual,
-        you can select "New Repo Tab" to open a blank repo tab and navigate to
-        it from there.
-      </Answer>
-      <Question>Why is the manual for X not updated?</Question>
-      <Answer>See Previous Question.</Answer>
       <Question>How do I use alternate manuals?</Question>
       <Answer>
         When searching for a new manual to open click the arrow icon next to the

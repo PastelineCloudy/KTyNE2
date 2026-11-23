@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { getLocalStorageMap } from "./LocalStorageUtils";
 import fullModListRaw from "../fullList(May 19 2025).json";
 
@@ -6,12 +7,108 @@ type ModInfo = {
   manualUrl: string;
 };
 
-const fullModList: Map<string, string[]> = new Map(
-  Object.entries(fullModListRaw)
-);
+const MOD_LIST_URL = "https://ktane.timwi.de/json/raw";
+const MOD_LIST_CACHE_KEY = "KTyNE:modList";
 
-const getFullModListKeys = () => {
-  return Array.from(fullModList.keys());
+type RawModule = {
+  ModuleID: string;
+  Name: string;
+  FileName?: string;
+  Sheets?: string[];
+};
+
+type ModListCache = {
+  fetchedAt: number;
+  /** Module name -> its HTML manual URLs (the first is the default) */
+  manuals: Record<string, string[]>;
+  /** Module ID (as used by missions) -> module name */
+  moduleIds: Record<string, string>;
+};
+
+/** Builds the manual list from the repository's raw JSON (the same URLs the repository links to). */
+const parseRawModList = (raw: { KtaneModules: RawModule[] }): ModListCache => {
+  const manuals: Record<string, string[]> = {};
+  const moduleIds: Record<string, string> = {};
+  for (const module of raw.KtaneModules) {
+    const fileName = module.FileName || module.Name;
+    // Each sheet is "<suffix>|<file type>|..." e.g. " translated (Français — Piles)|html|1"
+    const urls = (module.Sheets ?? [])
+      .map((sheet) => sheet.split("|"))
+      .filter(([, type]) => type === "html")
+      .map(
+        ([suffix]) =>
+          `https://ktane.timwi.de/HTML/${encodeURIComponent(fileName + suffix)}.html`
+      );
+    if (urls.length === 0) continue;
+    manuals[module.Name] = urls;
+    moduleIds[module.ModuleID] = module.Name;
+  }
+  return { fetchedAt: Date.now(), manuals, moduleIds };
+};
+
+const loadCachedModList = (): ModListCache | null => {
+  try {
+    const cached = JSON.parse(localStorage.getItem(MOD_LIST_CACHE_KEY) ?? "null");
+    if (cached?.manuals && cached?.moduleIds) return cached;
+  } catch {
+    // Ignore a corrupt cache
+  }
+  return null;
+};
+
+// Until the latest list loads, use the last fetched list (or the bundled one)
+const cachedModList = loadCachedModList();
+let fullModList: Map<string, string[]> = new Map(
+  Object.entries(cachedModList?.manuals ?? fullModListRaw)
+);
+let moduleIdToName: Map<string, string> | null = cachedModList
+  ? new Map(Object.entries(cachedModList.moduleIds))
+  : null;
+let sortedModNames = Array.from(fullModList.keys()).sort();
+const modListListeners = new Set<() => void>();
+
+let modListRequest: Promise<void> | null = null;
+/** Fetches the latest manuals from the repository (once per page load). */
+const refreshModList = () => {
+  modListRequest ??= fetch(MOD_LIST_URL)
+    .then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then((raw) => {
+      const modList = parseRawModList(raw);
+      fullModList = new Map(Object.entries(modList.manuals));
+      moduleIdToName = new Map(Object.entries(modList.moduleIds));
+      sortedModNames = Array.from(fullModList.keys()).sort();
+      modListListeners.forEach((listener) => listener());
+      try {
+        localStorage.setItem(MOD_LIST_CACHE_KEY, JSON.stringify(modList));
+      } catch (error) {
+        console.warn("Couldn't cache the mod list", error);
+      }
+    })
+    .catch((error) => {
+      console.warn("Couldn't fetch the latest mod list", error);
+      // Allow a later retry
+      modListRequest = null;
+    });
+  return modListRequest;
+};
+
+const subscribeToModList = (listener: () => void) => {
+  modListListeners.add(listener);
+  return () => modListListeners.delete(listener);
+};
+
+/** The sorted names of every module with a manual; updates when the latest list loads. */
+const useModList = () =>
+  useSyncExternalStore(subscribeToModList, () => sortedModNames);
+
+/** Maps a module ID (as used by missions) to its name, fetching the mod list if needed. */
+const getModuleIdToName = async (): Promise<Map<string, string>> => {
+  if (!moduleIdToName) await refreshModList();
+  if (!moduleIdToName) throw new Error("Couldn't load the mod list");
+  return moduleIdToName;
 };
 
 const setDefaultManualUrl = (modName: string, manualUrl: string) => {
@@ -99,7 +196,9 @@ export {
   parseAlternativeManualName,
   getBestMatchIndex,
   getFinalModName,
-  getFullModListKeys,
+  getModuleIdToName,
+  refreshModList,
+  useModList,
   getAlternateManualList,
   getFilteredMods,
 };

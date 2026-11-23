@@ -4,7 +4,7 @@ import Header from "./Header";
 import { useWorkspaceRef, WorkspaceChangedMeta } from "react-resizable-panels";
 import { KTyNETabData, ToolId } from "../Utils/Types";
 import { NOTES_TOOL, TOOLS } from "../Utils/Tools";
-import { getManualUrl } from "../Utils/ModSearchUtils";
+import { getManualUrl, refreshModList } from "../Utils/ModSearchUtils";
 import { Settings } from "lucide-react";
 import CustomDialog, { CustomDialogTitle } from "./CustomDialog";
 import SettingsPopup from "./SettingsPopup";
@@ -54,6 +54,11 @@ function App() {
     },
     [workspaceRef]
   );
+
+  // Load the latest manuals from the repository
+  useEffect(() => {
+    refreshModList();
+  }, []);
 
   // Confirmation before page close
   useEffect(() => {
