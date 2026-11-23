@@ -2,6 +2,8 @@ import { ReactNode, useState } from "react";
 import EdgeworkModal from "./EdgeworkModal";
 import { Menu, MenuItem } from "./Menu";
 import Faq from "./Faq";
+import MissionsModal from "./MissionsModal";
+import { MissionManuals } from "../Utils/MissionUtils";
 import { NOTES_TOOL, TOOLS } from "../Utils/Tools";
 import { ToolId } from "../Utils/Types";
 import CustomDialog, {
@@ -12,19 +14,25 @@ import CustomDialog, {
 const Popups = ({
   setEdgework,
   openTool,
+  openManuals,
 }: {
   setEdgework: (newVal: ReactNode) => void;
   openTool: (tool: ToolId | "notes") => void;
+  openManuals: (manuals: MissionManuals["manuals"], closeOthers: boolean) => void;
 }) => {
   const [edgeworkModalIsOpen, setEdgeworkModalIsOpen] =
     useState<boolean>(false);
   const [faqModalIsOpen, setfaqModalIsOpen] = useState<boolean>(false);
+  const [missionsModalIsOpen, setMissionsModalIsOpen] = useState(false);
 
   return (
     <>
       <div className="flex flex-wrap justify-around gap-1">
         <HeaderButton onClick={() => setEdgeworkModalIsOpen(true)}>
           Edgework
+        </HeaderButton>
+        <HeaderButton onClick={() => setMissionsModalIsOpen(true)}>
+          Missions
         </HeaderButton>
         <Menu text="Tools">
           <MenuItem
@@ -46,6 +54,11 @@ const Popups = ({
           edgeworkModalIsOpen={edgeworkModalIsOpen}
           setEdgeworkModalIsOpen={setEdgeworkModalIsOpen}
           setEdgework={setEdgework}
+        />
+        <MissionsModal
+          open={missionsModalIsOpen}
+          onClose={() => setMissionsModalIsOpen(false)}
+          openManuals={openManuals}
         />
         <CustomDialog
           open={faqModalIsOpen}

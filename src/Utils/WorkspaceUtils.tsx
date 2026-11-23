@@ -322,6 +322,21 @@ const closeAllManuals = (workspace: KTyNEWorkspaceHandle) => {
   );
 };
 
+/** Opens several manuals at once (e.g. a mission's), selecting the first. */
+const openManualList = (
+  workspace: KTyNEWorkspaceHandle,
+  manuals: { modName: string; manualUrl: string }[],
+  closeOthers: boolean
+) => {
+  if (closeOthers) closeAllManuals(workspace);
+  // Past the limit, each manual would close one opened just before it
+  const toOpen = manuals.slice(0, MOD_LIMIT);
+  toOpen.forEach(({ modName, manualUrl }) =>
+    openManual(workspace, modName, manualUrl, false)
+  );
+  if (toOpen.length > 0) showTab(workspace, manualTabId(toOpen[0].modName));
+};
+
 const reloadAllManuals = (workspace: KTyNEWorkspaceHandle) => {
   getManualTabs(workspace.getModel()).forEach((tab) =>
     workspace.updateTab(tab.id, {
@@ -418,6 +433,7 @@ export {
   closeAllManuals,
   getMovedPreviewTabIds,
   openManual,
+  openManualList,
   openNotepad,
   openTool,
   pinManual,

@@ -5,6 +5,7 @@ import { useWorkspaceRef, WorkspaceChangedMeta } from "react-resizable-panels";
 import { KTyNETabData, ToolId } from "../Utils/Types";
 import { NOTES_TOOL, TOOLS } from "../Utils/Tools";
 import { getManualUrl, refreshModList } from "../Utils/ModSearchUtils";
+import { MissionManuals } from "../Utils/MissionUtils";
 import { Settings } from "lucide-react";
 import CustomDialog, { CustomDialogTitle } from "./CustomDialog";
 import SettingsPopup from "./SettingsPopup";
@@ -16,6 +17,7 @@ import {
   KTyNEWorkspaceModel,
   loadWorkspaceModel,
   openManual,
+  openManualList,
   openNotepad,
   openTool,
   pinManual,
@@ -135,6 +137,14 @@ function App() {
     if (workspaceRef.current) reloadAllManuals(workspaceRef.current);
   }, [workspaceRef]);
 
+  const handleOpenManualList = useCallback(
+    (manuals: MissionManuals["manuals"], closeOthers: boolean) => {
+      if (workspaceRef.current)
+        openManualList(workspaceRef.current, manuals, closeOthers);
+    },
+    [workspaceRef]
+  );
+
   const handleOpenTool = useCallback(
     (tool: ToolId | "notes") => {
       const workspace = workspaceRef.current;
@@ -175,7 +185,7 @@ function App() {
       // Lets the mod search list close when a manual is clicked (iframes would otherwise swallow the click)
       data-iframes-covered={iframeCovered || undefined}
     >
-      <Header openTool={handleOpenTool} />
+      <Header openTool={handleOpenTool} openManuals={handleOpenManualList} />
       <Settings
         className="absolute fill-white top-1 right-1 opacity-15 hover:opacity-100 hover:cursor-pointer"
         onClick={() => setSettingsDialog(true)}
