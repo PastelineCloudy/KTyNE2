@@ -34,8 +34,7 @@ const Notepad = () => {
               placeholder={<div>Enter some text...</div>}
               className={`p-1 w-full h-full bg-size-[100%_1.4em] bg-local bg-linear-to-t
                 from-[#85c1e9] from-[0.1em] to-[#d2d7df] to-[0.1em] pt-[0.2rem] pl-2
-                leading-[1.4] font-[NotoSansMono] outline-none resize-none overflow-scroll
-                no-scrollbar`}
+                leading-[1.4] font-[NotoSansMono] outline-none resize-none overflow-scroll`}
             />
           }
           ErrorBoundary={LexicalErrorBoundary}
