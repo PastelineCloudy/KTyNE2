@@ -65,6 +65,30 @@ const getTabsets = (model: KTyNEWorkspaceModel): KTyNETabsetNode[] => {
   return tabsets.concat(model.floating ?? []);
 };
 
+/** Docked tabsets that can't be collapsed (e.g. ones created by dragging a tab to a new spot). */
+const getNonCollapsibleTabsetIds = (model: KTyNEWorkspaceModel) => {
+  const ids: string[] = [];
+  const visit = (node: WorkspaceNode<KTyNETabData>) => {
+    if (node.type !== "tabset") node.children.forEach(visit);
+    else if (!node.collapsible) ids.push(node.id);
+  };
+  visit(model.root);
+  return ids;
+};
+
+/** Makes every docked tabset collapsible (floating tabsets always are). */
+const makeTabsetsCollapsible = (
+  model: KTyNEWorkspaceModel
+): KTyNEWorkspaceModel => {
+  const visit = (
+    node: WorkspaceNode<KTyNETabData>
+  ): WorkspaceNode<KTyNETabData> =>
+    node.type === "tabset"
+      ? { ...node, collapsible: true }
+      : { ...node, children: node.children.map(visit) };
+  return { ...model, root: visit(model.root) };
+};
+
 const findTab = (model: KTyNEWorkspaceModel, tabId: string) => {
   for (const tabset of getTabsets(model)) {
     const tab = tabset.tabs.find((tab) => tab.id === tabId);
@@ -157,7 +181,6 @@ const createDefaultModel = (
               {
                 type: "tabset",
                 id: "notes-top-right",
-                collapsible: true,
                 tabs: [createNotepadTab("Notes 2")],
               },
             ],
@@ -166,7 +189,6 @@ const createDefaultModel = (
             type: "tabset",
             id: "notes-bottom",
             size: 25,
-            collapsible: true,
             tabs: [createNotepadTab("Notes 3"), createNotepadTab("Notes 4")],
           },
         ],
@@ -208,15 +230,17 @@ const loadWorkspaceModel = (): KTyNEWorkspaceModel => {
       const model = normalizeWorkspaceModel<KTyNETabData>(JSON.parse(raw), {
         mapTab: validateTab,
       });
-      if (model) return model;
+      if (model) return makeTabsetsCollapsible(model);
     }
   } catch (error) {
     console.warn("Couldn't restore the saved workspace", error);
   }
 
-  return normalizeWorkspaceModel<KTyNETabData>(
-    createDefaultModel(loadLegacyManualTabs())
-  )!;
+  return makeTabsetsCollapsible(
+    normalizeWorkspaceModel<KTyNETabData>(
+      createDefaultModel(loadLegacyManualTabs())
+    )!
+  );
 };
 
 const saveWorkspaceModel = (model: KTyNEWorkspaceModel) => {
@@ -432,6 +456,7 @@ const openNotepad = (workspace: KTyNEWorkspaceHandle) => {
 export {
   closeAllManuals,
   getMovedPreviewTabIds,
+  getNonCollapsibleTabsetIds,
   openManual,
   openManualList,
   openNotepad,

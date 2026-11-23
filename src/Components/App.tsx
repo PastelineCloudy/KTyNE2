@@ -13,6 +13,7 @@ import AppWorkspace from "./AppWorkspace";
 import {
   closeAllManuals,
   getMovedPreviewTabIds,
+  getNonCollapsibleTabsetIds,
   getOpenManuals,
   KTyNEWorkspaceModel,
   loadWorkspaceModel,
@@ -41,6 +42,17 @@ function App() {
       modelRef.current = newModel;
       setModel(newModel);
       saveWorkspaceModel(newModel);
+
+      // Tabsets created by dragging a tab to a new spot aren't collapsible by default
+      const nonCollapsibleIds = getNonCollapsibleTabsetIds(newModel);
+      if (nonCollapsibleIds.length > 0) {
+        // Don't change the model while the workspace is reporting a change
+        queueMicrotask(() =>
+          nonCollapsibleIds.forEach((id) =>
+            workspaceRef.current?.updateTabset(id, { collapsible: true })
+          )
+        );
+      }
 
       if (meta.isUserInteraction) {
         const movedPreviewTabIds = getMovedPreviewTabIds(previous, newModel);
