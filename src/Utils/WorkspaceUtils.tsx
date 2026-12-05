@@ -445,6 +445,34 @@ const getDockedTabset = (workspace: KTyNEWorkspaceHandle) => {
   return docked.find((tabset) => tabset.id === activeId) ?? docked[0];
 };
 
+/**
+ * The other tabs in a tab's tabset that can be closed: all of them ("others"),
+ * or those after it ("right").
+ */
+const getTabsToClose = (
+  model: KTyNEWorkspaceModel,
+  tabId: string,
+  which: "others" | "right"
+) => {
+  const found = findTab(model, tabId);
+  if (!found) return [];
+  const tabs = found.tabset.tabs;
+  const index = tabs.indexOf(found.tab);
+  return tabs.filter(
+    (tab, i) =>
+      !tab.disableClose && (which === "others" ? i !== index : i > index)
+  );
+};
+
+const closeTabs = (
+  workspace: KTyNEWorkspaceHandle,
+  tabId: string,
+  which: "others" | "right"
+) =>
+  getTabsToClose(workspace.getModel(), tabId, which).forEach((tab) =>
+    workspace.closeTab(tab.id)
+  );
+
 /** The title a tab has when it hasn't been renamed. */
 const getDefaultTitle = (tab: KTyNETabNode) => {
   if (isManualTab(tab)) return manualTabModName(tab.id);
@@ -568,6 +596,8 @@ export {
   renameTab,
   replaceManual,
   showTab,
+  closeTabs,
+  getTabsToClose,
   zoomManual,
   getActiveManualTabId,
 };

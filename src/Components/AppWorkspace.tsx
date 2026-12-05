@@ -41,6 +41,8 @@ import {
   pinManual,
   renameTab,
   zoomManual,
+  closeTabs,
+  getTabsToClose,
 } from "../Utils/WorkspaceUtils";
 import Notepad from "./Notepad";
 import { TOOLS } from "../Utils/Tools";
@@ -73,8 +75,24 @@ const Tab = ({
   const [editing, setEditing] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
 
+  const model = menu && workspace?.getModel();
   const menuItems: ContextMenuItem[] = [
     { label: "Rename", onSelect: () => setEditing(true) },
+    {
+      label: "Close",
+      disabled: !!tab.disableClose,
+      onSelect: () => workspace?.closeTab(tab.id),
+    },
+    {
+      label: "Close other tabs",
+      disabled: !model || getTabsToClose(model, tab.id, "others").length === 0,
+      onSelect: () => workspace && closeTabs(workspace, tab.id, "others"),
+    },
+    {
+      label: "Close tabs to the right",
+      disabled: !model || getTabsToClose(model, tab.id, "right").length === 0,
+      onSelect: () => workspace && closeTabs(workspace, tab.id, "right"),
+    },
   ];
 
   return (
