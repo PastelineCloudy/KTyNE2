@@ -1,51 +1,86 @@
-import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { ContentEditable } from "@lexical/react/LexicalContentEditable";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
+import { useEffect, useRef, useState } from "react";
+import type { editor } from "monaco-editor/editor/editor.api.js";
+import { useResolvedTheme } from "../Hooks/useTheme";
+import { loadNote, saveNote } from "../Utils/NoteStorage";
 
-const theme = {
-  width: "full",
-  height: "full",
-};
+/** Lines are drawn every LINE_HEIGHT pixels (see .notepad in styles.css). */
+const LINE_HEIGHT = 22;
+const SAVE_DELAY = 300;
 
-function onError(error: Error) {
-  console.error(error);
-}
+/** A notepad (a Monaco editor on lined paper); its text is saved for its tab. */
+const Notepad = ({ tabId }: { tabId: string }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [editorInstance, setEditorInstance] =
+    useState<editor.IStandaloneCodeEditor | null>(null);
+  const theme = useResolvedTheme();
+  const monacoTheme = theme === "dark" ? "ktyne-dark" : "ktyne-light";
+  const themeRef = useRef(monacoTheme);
+  themeRef.current = monacoTheme;
 
-const initialConfig = {
-  namespace: "MyEditor",
-  theme,
-  onError,
-};
+  useEffect(() => {
+    let disposed = false;
+    let created: editor.IStandaloneCodeEditor | undefined;
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    const save = () => {
+      clearTimeout(saveTimer);
+      if (created) saveNote(tabId, created.getValue());
+    };
 
-/** A single notepad; the Workspace lays notepads out as tabs. */
-const Notepad = () => {
-  return (
-    <div className="relative w-full h-full">
-      <LexicalComposer initialConfig={initialConfig}>
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              aria-placeholder={"Enter some text..."}
-              spellCheck="false"
-              placeholder={<div>Enter some text...</div>}
-              className={`p-1 w-full h-full bg-size-[100%_1.4em] bg-local bg-linear-to-t
-                from-[#85c1e9] from-[0.1em] to-[#d2d7df] to-[0.1em]
-                dark:from-[#2f4f66] dark:to-(--color-dark-surface) dark:text-gray-200 pt-[0.2rem] pl-2
-                leading-[1.4] font-[NotoSansMono] outline-none resize-none overflow-scroll`}
-            />
-          }
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        <HistoryPlugin />
-        <AutoFocusPlugin />
-        <TabIndentationPlugin />
-      </LexicalComposer>
-    </div>
-  );
+    // Monaco is large, so it's only loaded once a notepad is shown
+    import("../Utils/Monaco").then(({ monaco }) => {
+      if (disposed || !containerRef.current) return;
+      created = monaco.editor.create(containerRef.current, {
+        value: loadNote(tabId),
+        language: "plaintext",
+        theme: themeRef.current,
+        placeholder: "Enter some text...",
+        fontFamily: "NotoSansMono, monospace",
+        fontSize: 15,
+        lineHeight: LINE_HEIGHT,
+        automaticLayout: true,
+        wordWrap: "on",
+        minimap: { enabled: false },
+        scrollBeyondLastLine: false,
+        folding: false,
+        glyphMargin: false,
+        lineDecorationsWidth: 6,
+        lineNumbersMinChars: 2,
+        renderLineHighlight: "none",
+        occurrencesHighlight: "off",
+        selectionHighlight: false,
+        quickSuggestions: false,
+        wordBasedSuggestions: "off",
+        suggestOnTriggerCharacters: false,
+        unicodeHighlight: { ambiguousCharacters: false, invisibleCharacters: false },
+        links: false,
+        stickyScroll: { enabled: false },
+        guides: { indentation: false },
+        overviewRulerLanes: 0,
+        hideCursorInOverviewRuler: true,
+        scrollbar: { useShadows: false },
+      });
+      created.onDidChangeModelContent(() => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(save, SAVE_DELAY);
+      });
+      created.onDidBlurEditorText(save);
+      setEditorInstance(created);
+    });
+
+    return () => {
+      disposed = true;
+      save();
+      created?.getModel()?.dispose();
+      created?.dispose();
+    };
+  }, [tabId]);
+
+  useEffect(() => {
+    // Monaco's theme is global, so this changes every notepad's theme
+    editorInstance?.updateOptions({ theme: monacoTheme });
+  }, [editorInstance, monacoTheme]);
+
+  return <div ref={containerRef} className="notepad w-full h-full" />;
 };
 
 export default Notepad;

@@ -308,3 +308,15 @@
 [data-theme="dark"] .context-menu button:disabled {
   color: #6b7280;
 }
+
+/* Notepads: Monaco on lined paper (a line every 22px, Notepad's LINE_HEIGHT) */
+.notepad .monaco-editor .lines-content,
+.notepad .monaco-editor .margin-view-overlays {
+  background-image: linear-gradient(to top, #85c1e9 1.5px, transparent 1.5px);
+  /* A small tile, since Monaco's text layer is millions of pixels wide */
+  background-size: 32px 22px;
+}
+[data-theme="dark"] .notepad .monaco-editor .lines-content,
+[data-theme="dark"] .notepad .monaco-editor .margin-view-overlays {
+  background-image: linear-gradient(to top, #2f4f66 1.5px, transparent 1.5px);
+}

@@ -1,4 +1,4 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { useSetting } from "../Utils/Settings";
 
 /** Applies the theme setting to the page (as `data-theme` on the root element). */
@@ -19,3 +19,19 @@ export default function useTheme() {
     return () => query.removeEventListener("change", apply);
   }, [theme]);
 }
+
+/** The theme the page is shown in ("light" or "dark"), resolving "Same as system". */
+export function useResolvedTheme() {
+  return useSyncExternalStore(subscribeToTheme, () =>
+    document.documentElement.dataset.theme === "dark" ? "dark" : "light"
+  );
+}
+
+const subscribeToTheme = (listener: () => void) => {
+  const observer = new MutationObserver(listener);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  return () => observer.disconnect();
+};

@@ -366,7 +366,7 @@ const renderTabContent = (tab: TabNode<KTyNETabData>) => {
       </div>
     );
   }
-  return <Notepad />;
+  return <Notepad tabId={tab.id} />;
 };
 
 const renderTabsetToolbar = (tabset: KTyNETabsetNode) => (

@@ -577,6 +577,7 @@ export {
   createManualTab,
   findTab,
   getManualTabs,
+  getTabsets,
   getOpenManuals,
   isManualTab,
   loadWorkspaceModel,

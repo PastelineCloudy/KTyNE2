@@ -14,6 +14,7 @@ import { getSetting } from "../Utils/Settings";
 import useTheme from "../Hooks/useTheme";
 import { getManualFileName, isCbsRestricted } from "../Utils/CbsUtils";
 import CbsWarningDialog from "./CbsWarningDialog";
+import { removeClosedNotes } from "../Utils/NoteStorage";
 import {
   closeAllManuals,
   getMovedPreviewTabIds,
@@ -32,6 +33,7 @@ import {
   showTab,
   zoomManual,
   findTab,
+  getTabsets,
   isManualTab,
   manualTabId,
   getActiveManualTabId,
@@ -51,6 +53,15 @@ function App() {
       modelRef.current = newModel;
       setModel(newModel);
       saveWorkspaceModel(newModel);
+      removeClosedNotes(
+        new Set(
+          getTabsets(newModel).flatMap((tabset) =>
+            tabset.tabs
+              .filter((tab) => tab.data.kind === "notepad")
+              .map((tab) => tab.id)
+          )
+        )
+      );
 
       // Tabsets created by dragging a tab to a new spot aren't collapsible by default
       const nonCollapsibleIds = getNonCollapsibleTabsetIds(newModel);
@@ -79,6 +90,9 @@ function App() {
   );
 
   useTheme();
+
+  // Save a new workspace right away, so its notepads keep their ids (and text) after a reload
+  useEffect(() => saveWorkspaceModel(defaultModel), [defaultModel]);
 
   // Load the latest manuals from the repository
   useEffect(() => {
