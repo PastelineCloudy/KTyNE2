@@ -294,16 +294,6 @@ const getBestMatchIndex = (list: string[], queryTerm: string) => {
   return 0;
 };
 
-const getFinalModName = (modName: string, openModList: string[]): string => {
-  if (!openModList.includes(modName)) return modName;
-
-  let firstAvailableNumber = 2;
-  while (openModList.includes(`${modName} (${firstAvailableNumber})`))
-    firstAvailableNumber++;
-
-  return `${modName} (${firstAvailableNumber})`;
-};
-
 const getFilteredMods = (
   list: string[],
   queryTerm: string,
@@ -332,7 +322,6 @@ export {
   getManualUrl,
   parseAlternativeManualName,
   getBestMatchIndex,
-  getFinalModName,
   getManualLanguages,
   getModSymbol,
   getModuleIdToName,

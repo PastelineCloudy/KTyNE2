@@ -44,6 +44,7 @@ type OpenManual = {
   modName: string;
   /** The tab's title (the module name, unless the tab was renamed). */
   title: string;
+  manualUrl: string;
   tabId: string;
   preview: boolean;
   selected: boolean;

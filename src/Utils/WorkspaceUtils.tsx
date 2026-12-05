@@ -108,6 +108,7 @@ const getOpenManuals = (model: KTyNEWorkspaceModel): OpenManual[] =>
     tabset.tabs.filter(isManualTab).map((tab) => ({
       modName: manualTabModName(tab.id),
       title: tab.title,
+      manualUrl: tab.data.manualUrl,
       tabId: tab.id,
       preview: !!tab.data.preview,
       selected: tabset.selectedId === tab.id,

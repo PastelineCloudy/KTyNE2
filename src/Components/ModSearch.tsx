@@ -13,7 +13,6 @@ import useOutsideClickTracker from "../Hooks/useOutsideClickTracker";
 import OptionPopup from "./OptionPopup";
 import {
   getBestMatchIndex,
-  getFinalModName,
   ModInfo,
   parseAlternativeManualName,
   setPreferredManualUrl,
@@ -55,7 +54,6 @@ const ModSearch = ({
   const modList = useModList();
   // Re-render the list when the manual language changes (it changes which manuals are offered)
   const manualLanguage = useSetting("manualLanguage");
-  const openManualNames = openManuals.map((manual) => manual.modName);
   const [query, setQuery] = useState<string>("");
   const [isOpen, _setIsOpen] = useState<boolean>(false);
   const setIsOpen = useCallback(
@@ -66,12 +64,9 @@ const ModSearch = ({
     [setIframeCovered]
   );
   const [bestMatchIndex, setBestMatchIndex] = useState<number>(0);
-  const [tryingToOpen, setTryingToOpen] = useState<ModInfo | null>(null);
   const [altManualSelection, setAltManualSelection] = useState<string | null>(
     null
   );
-  const [differentFromDefault, setDifferentFromDefault] =
-    useState<ModInfo | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -97,19 +92,17 @@ const ModSearch = ({
   }, [setIsOpen]);
 
   // Opens a manual as a regular tab (e.g. on double-click or Enter).
-  // `replace` reloads an already open manual with this manual URL.
+  // If the module is already open with a different manual, that tab switches to this manual.
   const openMod = useCallback(
-    (modInfo: ModInfo, replace: boolean = false) => {
+    (modInfo: ModInfo) => {
       inputRef.current?.blur();
       const alreadyOpen = openManuals.find(
         (manual) => manual.modName === modInfo.modName
       );
-      if (replace) {
+      if (alreadyOpen && alreadyOpen.manualUrl !== modInfo.manualUrl) {
         handleReplaceMod(modInfo.modName, modInfo.manualUrl);
-      } else if (alreadyOpen && !alreadyOpen.preview) {
-        setTryingToOpen(modInfo);
       } else {
-        // Keeps an open preview tab open
+        // Shows it if it's already open (and keeps an open preview tab open)
         handleOpenMod(modInfo.modName, modInfo.manualUrl);
       }
       resetModSearch();
@@ -249,18 +242,11 @@ const ModSearch = ({
                 text:
                   parseAlternativeManualName(altManual) +
                   (isCbsRestricted(altManual) ? " (not allowed in CBS)" : ""),
+                // Opens it, and makes it the default for this module
                 callback: () => {
-                  if (altManual === currentDefault) {
-                    openMod({
-                      modName: altManualSelection,
-                      manualUrl: altManual,
-                    });
-                  } else {
-                    setDifferentFromDefault({
-                      modName: altManualSelection,
-                      manualUrl: altManual,
-                    });
-                  }
+                  if (altManual !== currentDefault)
+                    setPreferredManualUrl(altManualSelection, altManual);
+                  openMod({ modName: altManualSelection, manualUrl: altManual });
                 },
                 className:
                   altManual === currentDefault ? "!text-green-500" : "",
@@ -269,74 +255,6 @@ const ModSearch = ({
           )}
           optionShortcuts={false}
           listStyle
-        />
-      )}
-      {differentFromDefault && differentFromDefault.manualUrl && (
-        <OptionPopup
-          isOpen={differentFromDefault != null}
-          popupMessage={`This is different from your default manual. What would you like to do?`}
-          closeCallback={() => {
-            setDifferentFromDefault(null);
-          }}
-          options={[
-            {
-              text: "Open",
-              callback: () => {
-                openMod(differentFromDefault);
-              },
-            },
-            {
-              text: "Set As Default",
-              callback: () => {
-                if (differentFromDefault.manualUrl)
-                  setPreferredManualUrl(
-                    differentFromDefault.modName,
-                    differentFromDefault.manualUrl
-                  );
-              },
-            },
-            {
-              text: "Both",
-              callback: () => {
-                if (differentFromDefault.manualUrl)
-                  setPreferredManualUrl(
-                    differentFromDefault.modName,
-                    differentFromDefault.manualUrl
-                  );
-                openMod(differentFromDefault);
-              },
-            },
-          ]}
-        />
-      )}
-      {tryingToOpen && (
-        <OptionPopup
-          isOpen={tryingToOpen != null}
-          popupMessage={`"${tryingToOpen?.modName}" is already open. What would you like to do?`}
-          options={[
-            {
-              text: "Replace",
-              callback: () => {
-                if (tryingToOpen) openMod(tryingToOpen, true);
-              },
-            },
-            {
-              text: "Open Another",
-              callback: () => {
-                if (tryingToOpen)
-                  openMod({
-                    ...tryingToOpen,
-                    modName: getFinalModName(
-                      tryingToOpen.modName,
-                      openManualNames
-                    ),
-                  });
-              },
-            },
-          ]}
-          closeCallback={() => {
-            setTryingToOpen(null);
-          }}
         />
       )}
     </div>

@@ -35,9 +35,10 @@ const Faq = () => {
       </Answer>
       <Question>How do I change the default manual?</Question>
       <Answer>
-        When opening an alternate manual (See previous question), if you click
-        an manual that isn't your default it will prompt you if you want to
-        change your default.
+        Open an alternate manual (see the previous question): the manual you pick
+        becomes your default for that module (shown in green). This is the same
+        as your preferred manual on the repository, so changing it in one place
+        changes it in the other.
       </Answer>
       <Question>Which manual opens if I haven't picked a default?</Question>
       <Answer>
