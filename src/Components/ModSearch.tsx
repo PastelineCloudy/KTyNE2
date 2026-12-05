@@ -24,6 +24,7 @@ import {
   getModSymbol,
 } from "../Utils/ModSearchUtils";
 import { OpenManual } from "../Utils/Types";
+import { isCbsRestricted } from "../Utils/CbsUtils";
 
 const newRepoTab: ModInfo = {
   modName: "New Repo Tab",
@@ -241,7 +242,9 @@ const ModSearch = ({
             (altManual) => {
               const currentDefault = getManualUrl(altManualSelection);
               return {
-                text: parseAlternativeManualName(altManual),
+                text:
+                  parseAlternativeManualName(altManual) +
+                  (isCbsRestricted(altManual) ? " (not allowed in CBS)" : ""),
                 callback: () => {
                   if (altManual === currentDefault) {
                     openMod({

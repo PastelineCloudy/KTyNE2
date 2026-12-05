@@ -25,6 +25,10 @@ const SettingsPopup = () => {
         toggleText="Confirm popup before page close"
         id="pageCloseConfirmation"
       />
+      <SettingsToggle
+        toggleText="Warn before opening manuals not allowed in the Challenge Bomb Site"
+        id="cbsWarnings"
+      />
     </div>
   );
 };

@@ -12,6 +12,8 @@ import SettingsPopup from "./SettingsPopup";
 import AppWorkspace from "./AppWorkspace";
 import { getSetting } from "../Utils/Settings";
 import useTheme from "../Hooks/useTheme";
+import { getManualFileName, isCbsRestricted } from "../Utils/CbsUtils";
+import CbsWarningDialog from "./CbsWarningDialog";
 import {
   closeAllManuals,
   getMovedPreviewTabIds,
@@ -29,6 +31,9 @@ import {
   saveWorkspaceModel,
   showTab,
   zoomManual,
+  findTab,
+  isManualTab,
+  manualTabId,
   getActiveManualTabId,
 } from "../Utils/WorkspaceUtils";
 
@@ -105,27 +110,57 @@ function App() {
     [model]
   );
 
-  const handleOpenMod = useCallback(
-    (modName: string, manualUrl: string, preview: boolean = false) => {
-      const workspace = workspaceRef.current;
-      if (!workspace) return;
-      openManual(
-        workspace,
-        modName,
-        manualUrl || getManualUrl(modName),
-        preview
-      );
+  const [cbsWarning, setCbsWarning] = useState<{
+    manualNames: string[];
+    open: () => void;
+  } | null>(null);
+
+  /** Opens manuals, first asking about any that aren't allowed in the Challenge Bomb Site. */
+  const checkCbs = useCallback(
+    (manuals: { modName: string; manualUrl: string }[], open: () => void) => {
+      const model = workspaceRef.current?.getModel();
+      const restricted = manuals.filter((manual) => {
+        if (!isCbsRestricted(manual.manualUrl)) return false;
+        // Don't ask again for a manual that's already open
+        const tab = model && findTab(model, manualTabId(manual.modName))?.tab;
+        return !(
+          tab &&
+          isManualTab(tab) &&
+          tab.data.manualUrl === manual.manualUrl
+        );
+      });
+      if (restricted.length === 0 || !getSetting("cbsWarnings")) open();
+      else
+        setCbsWarning({
+          manualNames: restricted.map(
+            (manual) => getManualFileName(manual.manualUrl) ?? manual.modName
+          ),
+          open,
+        });
     },
     [workspaceRef]
   );
 
+  const handleOpenMod = useCallback(
+    (modName: string, manualUrl: string, preview: boolean = false) => {
+      const url = manualUrl || getManualUrl(modName);
+      checkCbs([{ modName, manualUrl: url }], () => {
+        const workspace = workspaceRef.current;
+        if (workspace) openManual(workspace, modName, url, preview);
+      });
+    },
+    [workspaceRef, checkCbs]
+  );
+
   const handleReplaceMod = useCallback(
     (modName: string, manualUrl: string) => {
-      const workspace = workspaceRef.current;
-      if (workspace)
-        replaceManual(workspace, modName, manualUrl || getManualUrl(modName));
+      const url = manualUrl || getManualUrl(modName);
+      checkCbs([{ modName, manualUrl: url }], () => {
+        const workspace = workspaceRef.current;
+        if (workspace) replaceManual(workspace, modName, url);
+      });
     },
-    [workspaceRef]
+    [workspaceRef, checkCbs]
   );
 
   const handleModChange = useCallback(
@@ -157,10 +192,12 @@ function App() {
 
   const handleOpenManualList = useCallback(
     (manuals: MissionManuals["manuals"], closeOthers: boolean) => {
-      if (workspaceRef.current)
-        openManualList(workspaceRef.current, manuals, closeOthers);
+      checkCbs(manuals, () => {
+        if (workspaceRef.current)
+          openManualList(workspaceRef.current, manuals, closeOthers);
+      });
     },
-    [workspaceRef]
+    [workspaceRef, checkCbs]
   );
 
   const handleOpenTool = useCallback(
@@ -240,6 +277,13 @@ function App() {
           <SettingsPopup />
         </div>
       </CustomDialog>
+      {cbsWarning && (
+        <CbsWarningDialog
+          manualNames={cbsWarning.manualNames}
+          onOpen={cbsWarning.open}
+          onClose={() => setCbsWarning(null)}
+        />
+      )}
       <main className="flex-1 flex bg-(--color-bg) dark:bg-(--color-dark-surface) overflow-hidden">
         <Sidebar
           handleOpenMod={handleOpenMod}

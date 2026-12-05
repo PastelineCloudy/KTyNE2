@@ -8,6 +8,8 @@ const SETTING_DEFAULTS = {
   theme: "light" as Theme,
   /** The Edgework dialog shows one text field rather than the full form. */
   edgeworkSingleField: false,
+  /** Warn before opening a manual that isn't allowed in the Challenge Bomb Site. */
+  cbsWarnings: true,
 };
 
 type Settings = typeof SETTING_DEFAULTS;
