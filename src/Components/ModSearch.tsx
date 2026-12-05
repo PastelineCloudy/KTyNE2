@@ -16,7 +16,7 @@ import {
   getFinalModName,
   ModInfo,
   parseAlternativeManualName,
-  setDefaultManualUrl,
+  setPreferredManualUrl,
   useModList,
   getAlternateManualList,
   getFilteredMods,
@@ -289,7 +289,7 @@ const ModSearch = ({
               text: "Set As Default",
               callback: () => {
                 if (differentFromDefault.manualUrl)
-                  setDefaultManualUrl(
+                  setPreferredManualUrl(
                     differentFromDefault.modName,
                     differentFromDefault.manualUrl
                   );
@@ -299,7 +299,7 @@ const ModSearch = ({
               text: "Both",
               callback: () => {
                 if (differentFromDefault.manualUrl)
-                  setDefaultManualUrl(
+                  setPreferredManualUrl(
                     differentFromDefault.modName,
                     differentFromDefault.manualUrl
                   );

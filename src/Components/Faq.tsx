@@ -39,6 +39,11 @@ const Faq = () => {
         an manual that isn't your default it will prompt you if you want to
         change your default.
       </Answer>
+      <Question>Which manual opens if I haven't picked a default?</Question>
+      <Answer>
+        The repository's default manual for that module. If you've picked a
+        manual language in Settings, a manual in that language opens instead.
+      </Answer>
       <Question>
         Something isn't working correctly! How can I let you know it needs
         fixed?
