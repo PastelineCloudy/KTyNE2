@@ -6,6 +6,8 @@ type Theme = "system" | "light" | "dark";
 const SETTING_DEFAULTS = {
   pageCloseConfirmation: false,
   theme: "light" as Theme,
+  /** The Edgework dialog shows one text field rather than the full form. */
+  edgeworkSingleField: false,
 };
 
 type Settings = typeof SETTING_DEFAULTS;

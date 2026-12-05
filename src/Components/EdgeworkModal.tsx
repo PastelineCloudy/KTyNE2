@@ -4,8 +4,15 @@ import CustomDialog, {
   CustomDialogButton,
   CustomDialogTitle,
 } from "./CustomDialog";
-import { parseInds, parsePorts } from "../Utils/EdgeworkUtils";
+import {
+  EdgeworkFields,
+  formatEdgework,
+  parseEdgeworkString,
+  parseInds,
+  parsePorts,
+} from "../Utils/EdgeworkUtils";
 import LabelInput from "./LabelInput";
+import { setSetting, useSetting } from "../Utils/Settings";
 
 const EdgeworkModal = ({
   edgeworkModalIsOpen,
@@ -22,22 +29,54 @@ const EdgeworkModal = ({
   const [unlitInds, setUnlitInds] = useState<string>("");
   const [portPlates, setPortPlates] = useState<string>("");
   const [serial, setSerial] = useState("");
+  const singleField = useSetting("edgeworkSingleField");
+  const [edgeworkText, setEdgeworkText] = useState("");
 
   const firstInputRef = useRef<HTMLInputElement>(null);
+
+  const formFields: EdgeworkFields = {
+    batteries,
+    holders,
+    litInds,
+    unlitInds,
+    portPlates,
+    serial,
+  };
+  // In single-field mode, the edgework comes from the text field
+  const fields = singleField ? parseEdgeworkString(edgeworkText) : formFields;
+
+  const setFormFields = (newFields: EdgeworkFields) => {
+    setBatteries(newFields.batteries);
+    setHolders(newFields.holders);
+    setLitInds(newFields.litInds);
+    setUnlitInds(newFields.unlitInds);
+    setPortPlates(newFields.portPlates);
+    setSerial(newFields.serial);
+  };
+
+  // Carry what's been entered over when switching modes
+  const toggleSingleField = () => {
+    if (singleField) setFormFields(parseEdgeworkString(edgeworkText));
+    else setEdgeworkText(isEmpty(formFields) ? "" : formatEdgework(formFields));
+    setSetting("edgeworkSingleField", !singleField);
+    setTimeout(() => firstInputRef.current?.focus());
+  };
+
+  const renderEdgework = () => (
+    <Edgework
+      batteries={fields.batteries || 0}
+      holders={fields.holders || 0}
+      litInds={parseInds(fields.litInds)}
+      unlitInds={parseInds(fields.unlitInds)}
+      portPlates={parsePorts(fields.portPlates)}
+      serial={fields.serial}
+    />
+  );
 
   const handleFormSubmit = (e: SyntheticEvent) => {
     e.preventDefault();
     setEdgeworkModalIsOpen(false);
-    setEdgework(
-      <Edgework
-        batteries={batteries || 0}
-        holders={holders || 0}
-        litInds={parseInds(litInds)}
-        unlitInds={parseInds(unlitInds)}
-        portPlates={parsePorts(portPlates)}
-        serial={serial}
-      />
-    );
+    setEdgework(renderEdgework());
   };
 
   const resetEdgework = () => {
@@ -47,15 +86,16 @@ const EdgeworkModal = ({
     setUnlitInds("");
     setPortPlates("");
     setSerial("");
+    setEdgeworkText("");
     setEdgework(null);
     firstInputRef.current?.focus();
   };
 
   const widgetCount =
-    (holders || 0) +
-    parseInds(litInds).length +
-    parseInds(unlitInds).length +
-    parsePorts(portPlates).length;
+    (fields.holders || 0) +
+    parseInds(fields.litInds).length +
+    parseInds(fields.unlitInds).length +
+    parsePorts(fields.portPlates).length;
 
   return (
     <CustomDialog
@@ -65,7 +105,34 @@ const EdgeworkModal = ({
     >
       <form onSubmit={handleFormSubmit} className="flex flex-col items-center">
         <CustomDialogTitle>Edgework</CustomDialogTitle>
-        <div className="flex justify-center gap-2 -mt-4">
+        <label className="flex items-center gap-2 -mt-6 mb-2 text-sm cursor-pointer">
+          <input
+            type="checkbox"
+            checked={singleField}
+            onChange={toggleSingleField}
+          />
+          Enter on one line
+        </label>
+        {singleField ? (
+          <div className="flex flex-col items-center">
+            <LabelInput
+              ref={firstInputRef}
+              labelText="Edgework"
+              id="edgework-text-input"
+              placeholder="ex: 2B 1H // *FRK SND // [DVI, RJ45] [] // AB1CD2"
+              inputClassName="!w-125"
+              value={edgeworkText}
+              autoFocus={true}
+              setValue={(newVal) => setEdgeworkText(newVal)}
+            />
+            <p className="text-sm text-gray-500 mt-1 w-125">
+              Batteries (B) and holders (H), indicators (* for lit), port plates in
+              brackets, and the serial number, in any order.
+            </p>
+          </div>
+        ) : (
+        <>
+        <div className="flex justify-center gap-2">
           <LabelInput
             ref={firstInputRef}
             labelText="Batteries"
@@ -125,6 +192,8 @@ const EdgeworkModal = ({
           maxlength={6}
           required={true}
         />
+        </>
+        )}
         <p
           className={`${
             widgetCount === 5 ? "text-green-600" : "text-red-500"
@@ -142,16 +211,7 @@ const EdgeworkModal = ({
           <CustomDialogButton type="submit">Submit</CustomDialogButton>
         </div>
         <div className="mt-2 p-4 pt-2 bg-jet w-115 min-h-40 max-h-80 overflow-auto overflow-x-hidden">
-          {
-            <Edgework
-              batteries={batteries || 0}
-              holders={holders || 0}
-              litInds={parseInds(litInds)}
-              unlitInds={parseInds(unlitInds)}
-              portPlates={parsePorts(portPlates)}
-              serial={serial}
-            />
-          }
+          {renderEdgework()}
         </div>
       </form>
     </CustomDialog>
@@ -159,3 +219,11 @@ const EdgeworkModal = ({
 };
 
 export default EdgeworkModal;
+
+const isEmpty = (fields: EdgeworkFields) =>
+  !fields.batteries &&
+  !fields.holders &&
+  !fields.litInds.trim() &&
+  !fields.unlitInds.trim() &&
+  !fields.portPlates.trim() &&
+  !fields.serial.trim();

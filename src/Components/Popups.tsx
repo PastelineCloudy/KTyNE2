@@ -13,15 +13,17 @@ import CustomDialog, {
 
 const Popups = ({
   setEdgework,
+  edgeworkModalIsOpen,
+  setEdgeworkModalIsOpen,
   openTool,
   openManuals,
 }: {
   setEdgework: (newVal: ReactNode) => void;
+  edgeworkModalIsOpen: boolean;
+  setEdgeworkModalIsOpen: (open: boolean) => void;
   openTool: (tool: ToolId | "notes") => void;
   openManuals: (manuals: MissionManuals["manuals"], closeOthers: boolean) => void;
 }) => {
-  const [edgeworkModalIsOpen, setEdgeworkModalIsOpen] =
-    useState<boolean>(false);
   const [faqModalIsOpen, setfaqModalIsOpen] = useState<boolean>(false);
   const [missionsModalIsOpen, setMissionsModalIsOpen] = useState(false);
 
