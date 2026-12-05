@@ -15,6 +15,8 @@ type RawModule = {
   Name: string;
   FileName?: string;
   Sheets?: string[];
+  /** The module's symbol on the repository's periodic table (e.g. "Btrs") */
+  Symbol?: string;
 };
 
 type ModListCache = {
@@ -23,12 +25,15 @@ type ModListCache = {
   manuals: Record<string, string[]>;
   /** Module ID (as used by missions) -> module name */
   moduleIds: Record<string, string>;
+  /** Module name -> its periodic table symbol (missing from lists cached by older versions) */
+  symbols?: Record<string, string>;
 };
 
 /** Builds the manual list from the repository's raw JSON (the same URLs the repository links to). */
 const parseRawModList = (raw: { KtaneModules: RawModule[] }): ModListCache => {
   const manuals: Record<string, string[]> = {};
   const moduleIds: Record<string, string> = {};
+  const symbols: Record<string, string> = {};
   for (const module of raw.KtaneModules) {
     const fileName = module.FileName || module.Name;
     // Each sheet is "<suffix>|<file type>|..." e.g. " translated (Français — Piles)|html|1"
@@ -42,8 +47,9 @@ const parseRawModList = (raw: { KtaneModules: RawModule[] }): ModListCache => {
     if (urls.length === 0) continue;
     manuals[module.Name] = urls;
     moduleIds[module.ModuleID] = module.Name;
+    if (module.Symbol) symbols[module.Name] = module.Symbol;
   }
-  return { fetchedAt: Date.now(), manuals, moduleIds };
+  return { fetchedAt: Date.now(), manuals, moduleIds, symbols };
 };
 
 const loadCachedModList = (): ModListCache | null => {
@@ -64,6 +70,7 @@ let fullModList: Map<string, string[]> = new Map(
 let moduleIdToName: Map<string, string> | null = cachedModList
   ? new Map(Object.entries(cachedModList.moduleIds))
   : null;
+let modSymbols = new Map(Object.entries(cachedModList?.symbols ?? {}));
 let sortedModNames = Array.from(fullModList.keys()).sort();
 const modListListeners = new Set<() => void>();
 
@@ -79,6 +86,7 @@ const refreshModList = () => {
       const modList = parseRawModList(raw);
       fullModList = new Map(Object.entries(modList.manuals));
       moduleIdToName = new Map(Object.entries(modList.moduleIds));
+      modSymbols = new Map(Object.entries(modList.symbols ?? {}));
       sortedModNames = Array.from(fullModList.keys()).sort();
       modListListeners.forEach((listener) => listener());
       try {
@@ -145,6 +153,13 @@ const parseAlternativeManualName = (text: string) => {
   return decodeURIComponent(text).replace(URL_PREFIX, "").replace(".html", "");
 };
 
+/** The module's symbol on the repository's periodic table, if it has one. */
+const getModSymbol = (modName: string) => modSymbols.get(modName);
+
+/** The query is a module's periodic table symbol (e.g. "Btrs"), ignoring case. */
+const matchesSymbol = (modName: string, query: string) =>
+  query !== "" && getModSymbol(modName)?.toLowerCase() === query;
+
 const getBestMatchIndex = (list: string[], queryTerm: string) => {
   const lowerCaseList = list.map((item) =>
     item.toLowerCase().replace("’", "'")
@@ -152,6 +167,8 @@ const getBestMatchIndex = (list: string[], queryTerm: string) => {
   const query = queryTerm.toLowerCase().trim();
 
   if (lowerCaseList.includes(query)) return lowerCaseList.indexOf(query);
+  const symbolMatch = list.findIndex((item) => matchesSymbol(item, query));
+  if (symbolMatch !== -1) return symbolMatch;
   const startsWithQuery = lowerCaseList.find((item) => item.startsWith(query));
   if (startsWithQuery) return lowerCaseList.indexOf(startsWithQuery);
   return 0;
@@ -184,7 +201,8 @@ const getFilteredMods = (
         mod.replace("×", "x").includes(queryTerm.toLowerCase()) ||
         mod
           .replace("ƎNA Cipher", "ena cipher")
-          .includes(queryTerm.toLowerCase())
+          .includes(queryTerm.toLowerCase()) ||
+        matchesSymbol(mod, queryTerm.toLowerCase().trim())
     );
   return sorted ? finalList.sort() : finalList;
 };
@@ -196,6 +214,7 @@ export {
   parseAlternativeManualName,
   getBestMatchIndex,
   getFinalModName,
+  getModSymbol,
   getModuleIdToName,
   refreshModList,
   useModList,

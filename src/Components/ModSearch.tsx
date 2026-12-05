@@ -21,6 +21,7 @@ import {
   getAlternateManualList,
   getFilteredMods,
   getManualUrl,
+  getModSymbol,
 } from "../Utils/ModSearchUtils";
 import { OpenManual } from "../Utils/Types";
 
@@ -350,6 +351,7 @@ const SearchListItem = memo(
     bestMatchRef?: Ref<HTMLLIElement>;
   }) => {
     const manualList: string[] = getAlternateManualList(modName);
+    const symbol = getModSymbol(modName);
 
     return (
       <li
@@ -370,6 +372,14 @@ const SearchListItem = memo(
           >
             {modName}
           </div>
+          {symbol && (
+            <span
+              className="shrink-0 self-center ml-1 px-1 rounded text-xs bg-gray-300 text-gray-700 pointer-events-none"
+              title="Periodic table symbol"
+            >
+              {symbol}
+            </span>
+          )}
           {manualList.length > 1 && (
             <ChevronDown
               onClick={() => {
