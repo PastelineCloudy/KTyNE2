@@ -22,6 +22,8 @@ type ManualTabData = TabDataBase & {
   preview?: boolean;
   /** Used to sort the sidebar by open order. */
   openedAt: number;
+  /** How much the manual is zoomed (1, or missing, is 100%). */
+  zoom?: number;
 };
 
 /** Notepads can be opened any number of times (each is its own tab). */

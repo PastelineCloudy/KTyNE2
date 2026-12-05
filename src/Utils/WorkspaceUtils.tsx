@@ -215,6 +215,7 @@ const validateTab = (tab: KTyNETabNode): KTyNETabNode | null => {
         reloadKey: data.reloadKey || crypto.randomUUID(),
         preview: data.preview || undefined,
         openedAt: typeof data.openedAt === "number" ? data.openedAt : 0,
+        zoom: isValidZoom(data.zoom) && data.zoom !== 1 ? data.zoom : undefined,
       },
     };
   }
@@ -268,6 +269,45 @@ const pinManual = (workspace: KTyNEWorkspaceHandle, tabId: string) => {
   if (tab && isManualTab(tab) && tab.data.preview) {
     workspace.updateTab(tabId, { data: { ...tab.data, preview: undefined } });
   }
+};
+
+const ZOOM_LEVELS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+const isValidZoom = (zoom: unknown): zoom is number =>
+  typeof zoom === "number" &&
+  zoom >= ZOOM_LEVELS[0] &&
+  zoom <= ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
+
+/** Zooms a manual in or out a step, or back to 100% ("reset"). */
+const zoomManual = (
+  workspace: KTyNEWorkspaceHandle,
+  tabId: string,
+  change: "in" | "out" | "reset"
+) => {
+  const tab = findTab(workspace.getModel(), tabId)?.tab;
+  if (!tab || !isManualTab(tab)) return;
+  const current = tab.data.zoom ?? 1;
+  let zoom = 1;
+  if (change === "in")
+    zoom = ZOOM_LEVELS.find((level) => level > current + 0.001) ?? current;
+  else if (change === "out")
+    zoom =
+      [...ZOOM_LEVELS].reverse().find((level) => level < current - 0.001) ??
+      current;
+  if (zoom === current) return;
+  workspace.updateTab(tabId, {
+    data: { ...tab.data, zoom: zoom === 1 ? undefined : zoom },
+  });
+};
+
+/** The manual selected in the active tabset, if there is one. */
+const getActiveManualTabId = (workspace: KTyNEWorkspaceHandle) => {
+  const activeId = workspace.getActiveTabsetId();
+  const tabset = getTabsets(workspace.getModel()).find(
+    (tabset) => tabset.id === activeId
+  );
+  const selected = tabset?.tabs.find((tab) => tab.id === tabset.selectedId);
+  return selected && isManualTab(selected) ? selected.id : undefined;
 };
 
 /** Selects a tab, expanding its tabset if it's collapsed. */
@@ -499,6 +539,8 @@ export {
   renameTab,
   replaceManual,
   showTab,
+  zoomManual,
+  getActiveManualTabId,
 };
 export type { KTyNEWorkspaceHandle };
 

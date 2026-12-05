@@ -28,6 +28,8 @@ import {
   replaceManual,
   saveWorkspaceModel,
   showTab,
+  zoomManual,
+  getActiveManualTabId,
 } from "../Utils/WorkspaceUtils";
 
 function App() {
@@ -170,6 +172,29 @@ function App() {
     },
     [workspaceRef]
   );
+
+  // Ctrl+=/-/0 zoom the active manual (rather than the whole page)
+  useEffect(() => {
+    const handleZoomKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const change =
+        event.key === "=" || event.key === "+"
+          ? "in"
+          : event.key === "-"
+          ? "out"
+          : event.key === "0"
+          ? "reset"
+          : undefined;
+      const workspace = workspaceRef.current;
+      if (!change || !workspace) return;
+      const tabId = getActiveManualTabId(workspace);
+      if (!tabId) return;
+      event.preventDefault();
+      zoomManual(workspace, tabId, change);
+    };
+    window.addEventListener("keydown", handleZoomKey);
+    return () => window.removeEventListener("keydown", handleZoomKey);
+  }, [workspaceRef]);
 
   // Alt+key opens a tool (or shows it, if it's already open)
   useEffect(() => {

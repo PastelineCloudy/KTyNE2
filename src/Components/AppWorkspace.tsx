@@ -6,8 +6,17 @@ import {
   PictureInPicture2,
   SquareArrowDownLeft,
   X,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
-import { ReactNode, RefObject, useCallback, useRef, useState } from "react";
+import {
+  ReactNode,
+  RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import ContextMenu, { ContextMenuItem } from "./ContextMenu";
 import {
   Separator,
@@ -31,6 +40,7 @@ import {
   MANUALS_TABSET_ID,
   pinManual,
   renameTab,
+  zoomManual,
 } from "../Utils/WorkspaceUtils";
 import Notepad from "./Notepad";
 import { TOOLS } from "../Utils/Tools";
@@ -205,8 +215,16 @@ const TabsetToolbar = ({ tabset }: { tabset: KTyNETabsetNode }) => {
     }
   };
 
+  const selectedTab = tabset.tabs.find((tab) => tab.id === selectedTabId);
+
   return (
     <>
+      {selectedTab && isManualTab(selectedTab) && (
+        <ManualZoomControls
+          tabId={selectedTab.id}
+          zoom={selectedTab.data.zoom ?? 1}
+        />
+      )}
       {state.isFloating ? (
         <ToolbarButton title="Dock" onClick={dock}>
           <SquareArrowDownLeft size={16} />
@@ -250,6 +268,54 @@ const TabsetToolbar = ({ tabset }: { tabset: KTyNETabsetNode }) => {
   );
 };
 
+/** Zoom buttons for the selected manual; Ctrl+scroll over the tab bar zooms it too. */
+const ManualZoomControls = ({ tabId, zoom }: { tabId: string; zoom: number }) => {
+  const workspace = useParentWorkspace<KTyNETabData>();
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const header = ref.current?.closest(".ws-header");
+    if (!header || !workspace) return;
+    const handleWheel = (event: Event) => {
+      const wheel = event as WheelEvent;
+      if (!wheel.ctrlKey || wheel.deltaY === 0) return;
+      // Instead of zooming the whole page
+      wheel.preventDefault();
+      zoomManual(workspace, tabId, wheel.deltaY < 0 ? "in" : "out");
+    };
+    header.addEventListener("wheel", handleWheel, { passive: false });
+    return () => header.removeEventListener("wheel", handleWheel);
+  }, [tabId, workspace]);
+
+  if (!workspace) return null;
+  return (
+    <span ref={ref} className="flex items-center">
+      <ToolbarButton
+        title="Zoom out (Ctrl+-)"
+        onClick={() => zoomManual(workspace, tabId, "out")}
+      >
+        <ZoomOut size={16} />
+      </ToolbarButton>
+      {zoom !== 1 && (
+        <button
+          type="button"
+          className="ws-toolbar-button text-xs"
+          title="Reset zoom (Ctrl+0)"
+          onClick={() => zoomManual(workspace, tabId, "reset")}
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+      )}
+      <ToolbarButton
+        title="Zoom in (Ctrl+=)"
+        onClick={() => zoomManual(workspace, tabId, "in")}
+      >
+        <ZoomIn size={16} />
+      </ToolbarButton>
+    </span>
+  );
+};
+
 const renderTab = (tab: TabNode<KTyNETabData>, props: TabRenderProps) => (
   <Tab tab={tab} tabProps={props} />
 );
@@ -263,14 +329,28 @@ const ManualFrame = ({ title, data }: { title: string; data: ManualTabData }) =>
   const [hasBeenShown, setHasBeenShown] = useState(isVisible);
   if (isVisible && !hasBeenShown) setHasBeenShown(true);
   if (!hasBeenShown) return null;
+  // The manual is on another site, so it's zoomed by scaling its iframe (sized to fill the tab once scaled)
+  const zoom = data.zoom ?? 1;
   return (
-    <iframe
-      // A new reloadKey (e.g. from "Reset all") reloads the manual
-      key={data.reloadKey}
-      src={data.manualUrl}
-      title={title}
-      className="block w-full h-full bg-white"
-    />
+    <div className="relative w-full h-full overflow-hidden">
+      <iframe
+        // A new reloadKey (e.g. from "Reset all") reloads the manual
+        key={data.reloadKey}
+        src={data.manualUrl}
+        title={title}
+        className="block w-full h-full bg-white"
+        style={
+          zoom === 1
+            ? undefined
+            : {
+                width: `${100 / zoom}%`,
+                height: `${100 / zoom}%`,
+                transform: `scale(${zoom})`,
+                transformOrigin: "0 0",
+              }
+        }
+      />
+    </div>
   );
 };
 
