@@ -52,14 +52,23 @@ const Sidebar = ({
     setFilterAlpha(newVal);
   };
 
-  const openManualsByName = new Map(
-    openManuals.map((manual) => [manual.modName, manual])
+  // Filter (and sort) by title, since tabs can be renamed
+  const manualsByTitle = new Map<string, OpenManual[]>();
+  openManuals.forEach((manual) =>
+    manualsByTitle.set(manual.title, [
+      ...(manualsByTitle.get(manual.title) ?? []),
+      manual,
+    ])
   );
-  const manualList = getFilteredMods(
-    openManuals.map((manual) => manual.modName),
-    filter,
-    filterAlpha
-  );
+  const manualList = [
+    ...new Set(
+      getFilteredMods(
+        openManuals.map((manual) => manual.title),
+        filter,
+        filterAlpha
+      )
+    ),
+  ].flatMap((title) => manualsByTitle.get(title) ?? []);
   const sidebarRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -106,12 +115,11 @@ const Sidebar = ({
       >
         <ul className="flex-1 overflow-scroll no-scrollbar">
           {manualList && manualList.length > 0 ? (
-            manualList.map((modName) => {
-              const manual = openManualsByName.get(modName)!;
+            manualList.map((manual) => {
               return (
                 <SidebarButton
                   key={manual.tabId}
-                  modName={modName}
+                  modName={manual.title}
                   tabId={manual.tabId}
                   isCurrentManual={manual.selected}
                   isPreview={manual.preview}

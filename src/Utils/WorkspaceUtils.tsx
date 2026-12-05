@@ -23,6 +23,9 @@ const MANUALS_TABSET_ID = "manuals";
 const MANUAL_TAB_PREFIX = "manual:";
 
 const manualTabId = (modName: string) => `${MANUAL_TAB_PREFIX}${modName}`;
+/** The module name of a manual tab (its title may have been renamed). */
+const manualTabModName = (tabId: string) =>
+  tabId.slice(MANUAL_TAB_PREFIX.length);
 
 const isManualTab = (
   tab: KTyNETabNode
@@ -103,7 +106,8 @@ const getManualTabs = (model: KTyNEWorkspaceModel) =>
 const getOpenManuals = (model: KTyNEWorkspaceModel): OpenManual[] =>
   getTabsets(model).flatMap((tabset) =>
     tabset.tabs.filter(isManualTab).map((tab) => ({
-      modName: tab.title,
+      modName: manualTabModName(tab.id),
+      title: tab.title,
       tabId: tab.id,
       preview: !!tab.data.preview,
       selected: tabset.selectedId === tab.id,
@@ -203,9 +207,10 @@ const validateTab = (tab: KTyNETabNode): KTyNETabNode | null => {
   if (data?.kind === "manual" && typeof data.manualUrl === "string") {
     return {
       ...tab,
-      title: tab.title ?? tab.id.slice(MANUAL_TAB_PREFIX.length),
+      title: tab.title ?? manualTabModName(tab.id),
       data: {
         kind: "manual",
+        renamed: data.renamed || undefined,
         manualUrl: data.manualUrl,
         reloadKey: data.reloadKey || crypto.randomUUID(),
         preview: data.preview || undefined,
@@ -215,10 +220,14 @@ const validateTab = (tab: KTyNETabNode): KTyNETabNode | null => {
   }
   if (data?.kind === "notepad") {
     // Notepads used to be fixed (and couldn't be closed)
-    return { ...tab, disableClose: undefined, data: { kind: "notepad" } };
+    return {
+      ...tab,
+      disableClose: undefined,
+      data: { kind: "notepad", renamed: data.renamed || undefined },
+    };
   }
   if (data?.kind === "tool" && isToolId(data.tool)) {
-    return { ...tab, title: TOOLS[data.tool].title };
+    return { ...tab, title: data.renamed ? tab.title : TOOLS[data.tool].title };
   }
   return null;
 };
@@ -396,6 +405,34 @@ const getDockedTabset = (workspace: KTyNEWorkspaceHandle) => {
   return docked.find((tabset) => tabset.id === activeId) ?? docked[0];
 };
 
+/** The title a tab has when it hasn't been renamed. */
+const getDefaultTitle = (tab: KTyNETabNode) => {
+  if (isManualTab(tab)) return manualTabModName(tab.id);
+  if (tab.data.kind === "tool") return TOOLS[tab.data.tool].title;
+  return undefined;
+};
+
+/** Renames a tab; an empty title restores its default title (if it has one). */
+const renameTab = (
+  workspace: KTyNEWorkspaceHandle,
+  tabId: string,
+  newTitle: string
+) => {
+  const tab = findTab(workspace.getModel(), tabId)?.tab;
+  if (!tab) return;
+  const title = newTitle.trim();
+  const defaultTitle = getDefaultTitle(tab);
+  if (!title || title === defaultTitle) {
+    if (defaultTitle)
+      workspace.updateTab(tabId, {
+        title: defaultTitle,
+        data: { ...tab.data, renamed: undefined },
+      });
+    return;
+  }
+  workspace.updateTab(tabId, { title, data: { ...tab.data, renamed: true } });
+};
+
 /**
  * Opens a tool in a tabset
  */
@@ -459,6 +496,7 @@ export {
   openTool,
   pinManual,
   reloadAllManuals,
+  renameTab,
   replaceManual,
   showTab,
 };

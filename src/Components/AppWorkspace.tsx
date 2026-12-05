@@ -7,7 +7,8 @@ import {
   SquareArrowDownLeft,
   X,
 } from "lucide-react";
-import { ReactNode, RefObject, useState } from "react";
+import { ReactNode, RefObject, useCallback, useRef, useState } from "react";
+import ContextMenu, { ContextMenuItem } from "./ContextMenu";
 import {
   Separator,
   TabCloseButton,
@@ -29,6 +30,7 @@ import {
   KTyNEWorkspaceModel,
   MANUALS_TABSET_ID,
   pinManual,
+  renameTab,
 } from "../Utils/WorkspaceUtils";
 import Notepad from "./Notepad";
 import { TOOLS } from "../Utils/Tools";
@@ -57,6 +59,13 @@ const Tab = ({
 }) => {
   const workspace = useParentWorkspace<KTyNETabData>();
   const isPreview = isManualTab(tab) && !!tab.data.preview;
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [editing, setEditing] = useState(false);
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  const menuItems: ContextMenuItem[] = [
+    { label: "Rename", onSelect: () => setEditing(true) },
+  ];
 
   return (
     <div
@@ -70,7 +79,7 @@ const Tab = ({
       onPointerDown={(event) => {
         // Middle-click closes the tab (in onAuxClick) rather than dragging it
         if (event.button === 1) event.preventDefault();
-        else tabProps.onPointerDown?.(event);
+        else if (!editing) tabProps.onPointerDown?.(event);
       }}
       onAuxClick={(event) => {
         if (event.button === 1 && !tab.disableClose)
@@ -79,12 +88,74 @@ const Tab = ({
       onDoubleClick={() => {
         if (isPreview && workspace) pinManual(workspace, tab.id);
       }}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
     >
-      <span className="ws-tab-title">{tab.title}</span>
+      {editing ? (
+        <TabTitleInput
+          title={tab.title ?? ""}
+          onDone={(newTitle) => {
+            setEditing(false);
+            if (workspace && newTitle !== null)
+              renameTab(workspace, tab.id, newTitle);
+          }}
+        />
+      ) : (
+        <span className="ws-tab-title">{tab.title}</span>
+      )}
       <TabCloseButton className="ws-tab-close">
         <X size={14} />
       </TabCloseButton>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={menuItems}
+          onClose={closeMenu}
+        />
+      )}
     </div>
+  );
+};
+
+/** Edits a tab's title in place: Enter (or clicking away) saves it, Escape cancels. */
+const TabTitleInput = ({
+  title,
+  onDone,
+}: {
+  title: string;
+  /** Called with the new title, or null if editing was cancelled. */
+  onDone: (newTitle: string | null) => void;
+}) => {
+  const [value, setValue] = useState(title);
+  const done = useRef(false);
+  const finish = (newTitle: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(newTitle);
+  };
+
+  return (
+    <input
+      className="ws-tab-title-input"
+      aria-label="Tab name"
+      autoFocus
+      value={value}
+      size={Math.max(4, value.length)}
+      onFocus={(event) => event.target.select()}
+      onChange={(event) => setValue(event.target.value)}
+      onBlur={() => finish(value)}
+      // Keep the tab's own handlers (dragging, keyboard navigation) from seeing these
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") finish(value);
+        else if (event.key === "Escape") finish(null);
+      }}
+    />
   );
 };
 

@@ -233,3 +233,44 @@
   iframe {
   pointer-events: none;
 }
+
+.ws-tab-title-input {
+  min-width: 0;
+  padding: 0 2px;
+  border: 1px solid var(--ws-accent);
+  border-radius: 2px;
+  background: white;
+  color: black;
+  font: inherit;
+  outline: none;
+}
+
+/* Right-click menus (e.g. on tabs) */
+.context-menu {
+  position: fixed;
+  z-index: 50;
+  min-width: 160px;
+  padding: 4px;
+  border: 2px solid black;
+  border-radius: 6px;
+  background: white;
+  color: black;
+  font-family: special-elite;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.context-menu button {
+  display: block;
+  width: 100%;
+  padding: 3px 10px;
+  border-radius: 3px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.context-menu button:hover:not(:disabled) {
+  background: var(--color-bg);
+}
+.context-menu button:disabled {
+  color: #999;
+  cursor: default;
+}
