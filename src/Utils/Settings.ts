@@ -10,6 +10,8 @@ const SETTING_DEFAULTS = {
   edgeworkSingleField: false,
   /** Warn before opening a manual that isn't allowed in the Challenge Bomb Site. */
   cbsWarnings: true,
+  /** Clicking a manual in the search list opens a new tab, rather than a preview tab the next one replaces. */
+  alwaysOpenNewTab: false,
 };
 
 type Settings = typeof SETTING_DEFAULTS;

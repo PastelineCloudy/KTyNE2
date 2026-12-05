@@ -22,6 +22,10 @@ const SettingsPopup = () => {
         </select>
       </SettingRow>
       <SettingsToggle
+        toggleText="Always open manuals in a new tab (instead of replacing the preview tab)"
+        id="alwaysOpenNewTab"
+      />
+      <SettingsToggle
         toggleText="Confirm popup before page close"
         id="pageCloseConfirmation"
       />

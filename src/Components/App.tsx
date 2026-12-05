@@ -146,7 +146,13 @@ function App() {
       const url = manualUrl || getManualUrl(modName);
       checkCbs([{ modName, manualUrl: url }], () => {
         const workspace = workspaceRef.current;
-        if (workspace) openManual(workspace, modName, url, preview);
+        if (workspace)
+          openManual(
+            workspace,
+            modName,
+            url,
+            preview && !getSetting("alwaysOpenNewTab")
+          );
       });
     },
     [workspaceRef, checkCbs]
