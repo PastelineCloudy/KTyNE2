@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { getLocalStorageMap } from "./LocalStorageUtils";
+import { getSetting } from "./Settings";
 import fullModListRaw from "../fullList(May 19 2025).json";
 
 type ModInfo = {
@@ -128,8 +129,49 @@ const setDefaultManualUrl = (modName: string, manualUrl: string) => {
   );
 };
 
+/** Manuals that aren't translations (the originals) are treated as English. */
+const ENGLISH = "English";
+
+/** The language of a repository manual, from its sheet name, e.g. "… translated (Français — Piles) …". */
+const getManualLanguage = (manualUrl: string) => {
+  let fileName = manualUrl;
+  try {
+    fileName = decodeURIComponent(manualUrl);
+  } catch {
+    // Use the URL as it is
+  }
+  const match = fileName.match(/ translated(?: full)? \(([^—)]+?)(?: —|\))/);
+  return match ? match[1].trim() : ENGLISH;
+};
+
+/** The languages manuals are available in, most common first (English first). */
+const getManualLanguages = () => {
+  const counts = new Map<string, number>();
+  for (const manuals of fullModList.values())
+    for (const manual of manuals) {
+      const language = getManualLanguage(manual);
+      counts.set(language, (counts.get(language) ?? 0) + 1);
+    }
+  counts.delete(ENGLISH);
+  return [ENGLISH, ...[...counts].sort((a, b) => b[1] - a[1]).map(([language]) => language)];
+};
+
+/**
+ * The manuals for a module. With a manual language setting, only those in that language
+ * (or in English, if there aren't any).
+ */
 const getAlternateManualList = (modName: string) => {
-  return fullModList.get(modName) || [];
+  const manuals = fullModList.get(modName) || [];
+  const language = getSetting("manualLanguage");
+  if (!language) return manuals;
+  const inLanguage = manuals.filter(
+    (manual) => getManualLanguage(manual) === language
+  );
+  if (inLanguage.length > 0) return inLanguage;
+  const inEnglish = manuals.filter(
+    (manual) => getManualLanguage(manual) === ENGLISH
+  );
+  return inEnglish.length > 0 ? inEnglish : manuals;
 };
 
 const getDefaulManualUrl = (modName: string): string | undefined => {
@@ -141,8 +183,8 @@ const getManualUrl = (modName: string): string => {
   const defaultManual = getDefaulManualUrl(modName);
   if (defaultManual) return defaultManual;
 
-  const mapEntry = fullModList.get(modName);
-  if (mapEntry) return mapEntry[0];
+  const manuals = getAlternateManualList(modName);
+  if (manuals.length > 0) return manuals[0];
 
   return "https://ktane.timwi.de/";
 };
@@ -214,6 +256,7 @@ export {
   parseAlternativeManualName,
   getBestMatchIndex,
   getFinalModName,
+  getManualLanguages,
   getModSymbol,
   getModuleIdToName,
   refreshModList,

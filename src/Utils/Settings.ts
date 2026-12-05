@@ -12,6 +12,8 @@ const SETTING_DEFAULTS = {
   cbsWarnings: true,
   /** Clicking a manual in the search list opens a new tab, rather than a preview tab the next one replaces. */
   alwaysOpenNewTab: false,
+  /** Only offer manuals in this language (or English, if a module has none); "" for every language. */
+  manualLanguage: "",
 };
 
 type Settings = typeof SETTING_DEFAULTS;

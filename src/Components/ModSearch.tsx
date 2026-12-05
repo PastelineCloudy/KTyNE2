@@ -25,6 +25,7 @@ import {
 } from "../Utils/ModSearchUtils";
 import { OpenManual } from "../Utils/Types";
 import { isCbsRestricted } from "../Utils/CbsUtils";
+import { useSetting } from "../Utils/Settings";
 
 const newRepoTab: ModInfo = {
   modName: "New Repo Tab",
@@ -52,6 +53,8 @@ const ModSearch = ({
   openManuals: OpenManual[];
 }) => {
   const modList = useModList();
+  // Re-render the list when the manual language changes (it changes which manuals are offered)
+  const manualLanguage = useSetting("manualLanguage");
   const openManualNames = openManuals.map((manual) => manual.modName);
   const [query, setQuery] = useState<string>("");
   const [isOpen, _setIsOpen] = useState<boolean>(false);
@@ -218,6 +221,7 @@ const ModSearch = ({
                     onDoubleClick={handleSearchListItemDoubleClick}
                     bestMatchRef={i === bestMatchIndex ? bestMatchRef : null}
                     setAltManualSelection={setAltManualSelection}
+                    manualLanguage={manualLanguage}
                   />
                 ))
             ) : (
@@ -347,6 +351,8 @@ const SearchListItem = memo(
     setAltManualSelection,
     bestMatchRef,
   }: {
+    /** Only used so the item re-renders when the setting changes */
+    manualLanguage?: string;
     modName: string;
     onClick: (e: MouseEvent) => void;
     onDoubleClick: (e: MouseEvent) => void;

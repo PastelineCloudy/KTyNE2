@@ -1,4 +1,5 @@
-import { ReactNode } from "react";
+import { ReactNode, useMemo } from "react";
+import { getManualLanguages, useModList } from "../Utils/ModSearchUtils";
 import { setSetting, Settings, Theme, useSetting } from "../Utils/Settings";
 
 type BooleanSettingId = {
@@ -7,6 +8,13 @@ type BooleanSettingId = {
 
 const SettingsPopup = () => {
   const theme = useSetting("theme");
+  const manualLanguage = useSetting("manualLanguage");
+  // Recomputed when the latest mod list loads
+  const modList = useModList();
+  const languages = useMemo(
+    () => (modList ? getManualLanguages() : []),
+    [modList]
+  );
   return (
     <div className="flex flex-col gap-3">
       <SettingRow label="Theme" htmlFor="theme">
@@ -19,6 +27,23 @@ const SettingsPopup = () => {
           <option value="system">Same as system</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
+        </select>
+      </SettingRow>
+      <SettingRow label="Manual language" htmlFor="manualLanguage">
+        <select
+          id="manualLanguage"
+          className="border-2 border-black dark:border-gray-400 rounded-md px-1 bg-white dark:bg-[#1e1f22] max-w-60"
+          value={manualLanguage}
+          onChange={(e) => setSetting("manualLanguage", e.target.value)}
+        >
+          <option value="">Every language</option>
+          {languages.map((language) => (
+            <option key={language} value={language}>
+              {language === "English"
+                ? "English"
+                : `${language} (or English if there isn't one)`}
+            </option>
+          ))}
         </select>
       </SettingRow>
       <SettingsToggle
