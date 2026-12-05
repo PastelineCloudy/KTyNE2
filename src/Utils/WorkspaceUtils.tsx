@@ -485,9 +485,38 @@ const openTool = (workspace: KTyNEWorkspaceHandle, tool: ToolId) => {
   }
 
   const { title } = TOOLS[tool];
-  workspace.addTab(
-    { id: tabId, title, data: { kind: "tool", tool } },
-    { tabsetId: getDockedTabset(workspace).id }
+  const tab: KTyNETabNode = { id: tabId, title, data: { kind: "tool", tool } };
+  const tabset = pickToolTabset(workspace);
+  if (tabset) {
+    workspace.addTab(tab, { tabsetId: tabset.id });
+    if (tabset.collapsed) workspace.expandTabset(tabset.id);
+  } else {
+    // Every tabset has manuals, so give the tool its own tabset on the right
+    workspace.addTab(tab, {
+      tabsetId: getDockedTabset(workspace).id,
+      select: false,
+    });
+    workspace.moveTab(tab.id, { edge: "right" });
+  }
+};
+
+/**
+ * The tabset a new tool goes into, keeping tools apart from manuals: the active tabset if it has no
+ * manuals, otherwise one with tools, then one with notepads, then any other without manuals.
+ */
+const pickToolTabset = (workspace: KTyNEWorkspaceHandle) => {
+  const tabsets = getTabsets(workspace.getModel()).filter(
+    (tabset) =>
+      tabset.id !== MANUALS_TABSET_ID && !tabset.tabs.some(isManualTab)
+  );
+  const activeId = workspace.getActiveTabsetId();
+  return (
+    tabsets.find((tabset) => tabset.id === activeId) ??
+    tabsets.find((tabset) => tabset.tabs.some((tab) => tab.data.kind === "tool")) ??
+    tabsets.find((tabset) =>
+      tabset.tabs.some((tab) => tab.data.kind === "notepad")
+    ) ??
+    tabsets[0]
   );
 };
 
