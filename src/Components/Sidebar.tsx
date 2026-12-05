@@ -140,7 +140,7 @@ const Sidebar = ({
           <input
             type="text"
             value={filter}
-            className={`bg-white rounded-md pl-1 border-2 w-0 flex-1`}
+            className={`bg-white dark:bg-(--color-dark-field) dark:border-gray-500 rounded-md pl-1 border-2 w-0 flex-1`}
             id="open-manual-filter"
             placeholder="Filter Opened"
             onChange={(e) => setFilter(e.target.value)}

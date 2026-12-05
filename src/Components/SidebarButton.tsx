@@ -23,8 +23,8 @@ const SidebarButton = ({
 
   return (
     <li
-      className={`pt-0.5 flex cursor-pointer hover:bg-gray-200 max-w-50 ${
-        isCurrentManual ? "bg-gray-200" : ""
+      className={`pt-0.5 flex cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 max-w-50 ${
+        isCurrentManual ? "bg-gray-200 dark:bg-gray-700" : ""
       }`}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}

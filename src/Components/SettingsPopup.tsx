@@ -1,8 +1,26 @@
-import { useState } from "react";
+import { ReactNode } from "react";
+import { setSetting, Settings, Theme, useSetting } from "../Utils/Settings";
+
+type BooleanSettingId = {
+  [K in keyof Settings]: Settings[K] extends boolean ? K : never;
+}[keyof Settings];
 
 const SettingsPopup = () => {
+  const theme = useSetting("theme");
   return (
-    <div>
+    <div className="flex flex-col gap-3">
+      <SettingRow label="Theme" htmlFor="theme">
+        <select
+          id="theme"
+          className="border-2 border-black dark:border-gray-400 rounded-md px-1 bg-white dark:bg-[#1e1f22]"
+          value={theme}
+          onChange={(e) => setSetting("theme", e.target.value as Theme)}
+        >
+          <option value="system">Same as system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </SettingRow>
       <SettingsToggle
         toggleText="Confirm popup before page close"
         id="pageCloseConfirmation"
@@ -11,34 +29,39 @@ const SettingsPopup = () => {
   );
 };
 
+const SettingRow = ({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  htmlFor: string;
+  children: ReactNode;
+}) => (
+  <div className="flex items-center justify-between gap-4">
+    <label htmlFor={htmlFor}>{label}</label>
+    {children}
+  </div>
+);
+
 const SettingsToggle = ({
   toggleText,
   id,
 }: {
   toggleText: string;
-  id: string;
+  id: BooleanSettingId;
 }) => {
-  const localStorageKey = `KTyNE:setting-${id}`;
-  const localStoragePreference =
-    localStorage.getItem(localStorageKey) === "true";
-  const [toggleState, setToggleState] = useState(localStoragePreference);
+  const value = useSetting(id);
   return (
-    <div className="flex gap-2">
-      <div>{toggleText}</div>
+    <SettingRow label={toggleText} htmlFor={id}>
       <input
         type="checkbox"
         name={id}
         id={id}
-        checked={toggleState}
-        onChange={(e) => {
-          if (e.target instanceof HTMLInputElement) {
-            console.log(e.target.checked);
-            setToggleState(e.target.checked);
-            localStorage.setItem(localStorageKey, String(e.target.checked));
-          }
-        }}
+        checked={value}
+        onChange={(e) => setSetting(id, e.target.checked)}
       />
-    </div>
+    </SettingRow>
   );
 };
 

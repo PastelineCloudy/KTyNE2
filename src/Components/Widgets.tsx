@@ -3,7 +3,7 @@ import { Ind } from "../Utils/EdgeworkUtils";
 
 export const SerialWidget = ({ sn: serial }: { sn: string }) => {
   return (
-    <Widget className="!bg-[url(/images/SerialNumber.png)] !w-[100px] !text-[24px] !font-bold !pt-[18px] !pl-[11px] !font-[anonymouspro]">
+    <Widget className="!bg-[url(/images/SerialNumber.png)] !w-[100px] !text-[24px] !font-bold !pt-[18px] !pl-[11px] !font-[anonymouspro] text-black">
       {serial.toUpperCase()}
     </Widget>
   );

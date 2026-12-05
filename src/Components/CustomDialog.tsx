@@ -53,7 +53,7 @@ const CustomDialog = ({
           }
         >
           <div
-            className={`bg-white p-8 border-2 rounded-2xl`}
+            className={`bg-white dark:bg-(--color-dark-surface) dark:text-gray-200 dark:border-gray-500 p-8 border-2 rounded-2xl`}
             onMouseDown={(e) => e.stopPropagation()}
           >
             {children}
@@ -79,7 +79,7 @@ export const CustomDialogButton = ({
     <button
       type={type}
       onClick={onClick}
-      className={`${className} border-2 border-black w-full cursor-pointer p-1 rounded-md hover:bg-gray-200`}
+      className={`${className} border-2 border-black dark:border-gray-400 w-full cursor-pointer p-1 rounded-md hover:bg-gray-200 dark:hover:bg-gray-700`}
     >
       {children}
     </button>

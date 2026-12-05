@@ -191,7 +191,7 @@ const ModSearch = ({
         type="text"
         name="mod-list-select"
         id="mod-list-select"
-        className="bg-white pl-5 border-2 border-black rounded-md max-w-[85%] pt-[0.2rem]"
+        className="bg-white dark:bg-(--color-dark-field) pl-5 border-2 border-black dark:border-gray-500 rounded-md max-w-[85%] pt-[0.2rem]"
         value={query}
         onChange={(e) => {
           setIsOpen(true);
@@ -203,7 +203,7 @@ const ModSearch = ({
         ref={inputRef}
       />
       {isOpen && (
-        <div className="flex flex-col flex-1 bg-gray-200 mt-1 p-2 border-2 border-black rounded-md overflow-hidden">
+        <div className="flex flex-col flex-1 bg-gray-200 dark:bg-(--color-dark-field) mt-1 p-2 border-2 border-black dark:border-gray-500 rounded-md overflow-hidden">
           <p className="text-gray-400 overflow-hidden">Select a Manual</p>
           <ul className="flex-1 overflow-scroll no-scrollbar">
             {filteredMods && filteredMods.length > 0 ? (
@@ -359,8 +359,8 @@ const SearchListItem = memo(
         ref={bestMatchRef ? bestMatchRef : null}
       >
         <div
-          className={`flex justify-between hover:bg-gray-400 ${
-            bestMatchRef ? "bg-blue-300" : ""
+          className={`flex justify-between hover:bg-gray-400 dark:hover:bg-gray-600 ${
+            bestMatchRef ? "bg-blue-300 dark:bg-blue-900" : ""
           }`}
         >
           <div
@@ -374,7 +374,7 @@ const SearchListItem = memo(
           </div>
           {symbol && (
             <span
-              className="shrink-0 self-center ml-1 px-1 rounded text-xs bg-gray-300 text-gray-700 pointer-events-none"
+              className="shrink-0 self-center ml-1 px-1 rounded text-xs bg-gray-300 text-gray-700 dark:bg-gray-700 dark:text-gray-300 pointer-events-none"
               title="Periodic table symbol"
             >
               {symbol}

@@ -21,7 +21,7 @@ export const Menu = ({
     >
       <HeaderButton>{text}</HeaderButton>
       <div className={`h-0 w-0 ${open ? "" : "overflow-hidden"}`}>
-        <ul className="mt-1 bg-gray-200 rounded-md border-2 border-black flex flex-col w-max">
+        <ul className="mt-1 bg-gray-200 dark:bg-(--color-dark-surface) rounded-md border-2 border-black dark:border-gray-500 flex flex-col w-max">
           {children}
         </ul>
       </div>
@@ -40,7 +40,7 @@ export const MenuItem = ({
   onClick: () => void;
 }) => {
   return (
-    <li className="m-1 p-1 hover:bg-gray-400 cursor-pointer" onClick={onClick}>
+    <li className="m-1 p-1 hover:bg-gray-400 dark:hover:bg-gray-600 cursor-pointer" onClick={onClick}>
       {underLineIndex || underLineIndex === 0 ? (
         <>
           <span>{buttonText.slice(0, underLineIndex)}</span>

@@ -10,6 +10,8 @@ import { Settings } from "lucide-react";
 import CustomDialog, { CustomDialogTitle } from "./CustomDialog";
 import SettingsPopup from "./SettingsPopup";
 import AppWorkspace from "./AppWorkspace";
+import { getSetting } from "../Utils/Settings";
+import useTheme from "../Hooks/useTheme";
 import {
   closeAllManuals,
   getMovedPreviewTabIds,
@@ -69,6 +71,8 @@ function App() {
     [workspaceRef]
   );
 
+  useTheme();
+
   // Load the latest manuals from the repository
   useEffect(() => {
     refreshModList();
@@ -78,7 +82,7 @@ function App() {
   useEffect(() => {
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (
-        localStorage.getItem("KTyNE:setting-pageCloseConfirmation") === "true"
+        getSetting("pageCloseConfirmation")
       ) {
         event.preventDefault();
         // Next 2 lines are for legacy methods (Better browser support)
@@ -193,7 +197,7 @@ function App() {
 
   return (
     <div
-      className="h-screen flex flex-col font-[special-elite] relative overflow-hidden no-scrollbar"
+      className="h-screen flex flex-col font-[special-elite] relative overflow-hidden no-scrollbar dark:text-gray-200"
       // Lets the mod search list close when a manual is clicked (iframes would otherwise swallow the click)
       data-iframes-covered={iframeCovered || undefined}
     >
@@ -211,7 +215,7 @@ function App() {
           <SettingsPopup />
         </div>
       </CustomDialog>
-      <main className="flex-1 flex bg-(--color-bg) overflow-hidden">
+      <main className="flex-1 flex bg-(--color-bg) dark:bg-(--color-dark-surface) overflow-hidden">
         <Sidebar
           handleOpenMod={handleOpenMod}
           handleReplaceMod={handleReplaceMod}

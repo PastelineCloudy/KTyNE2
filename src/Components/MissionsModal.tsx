@@ -99,13 +99,13 @@ const MissionsModal = ({
         <div className="flex flex-col gap-2 flex-1 min-w-64">
           <input
             autoFocus
-            className="border-2 border-black rounded-md p-1"
+            className="border-2 border-black dark:border-gray-500 dark:bg-(--color-dark-field) rounded-md p-1"
             placeholder="Search by mission, ID, or author"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={handleKeyDown}
           />
-          <ul className="h-80 overflow-y-auto border-2 border-black rounded-md">
+          <ul className="h-80 overflow-y-auto border-2 border-black dark:border-gray-500 rounded-md">
             {loadError && <li className="p-2 text-red-700">{loadError}</li>}
             {!missions && !loadError && <li className="p-2">Loading…</li>}
             {missions && results.length === 0 && (
@@ -116,7 +116,7 @@ const MissionsModal = ({
                 key={`${index}:${mission.name}`}
                 ref={mission === selected ? selectedRef : undefined}
                 className={`px-2 py-1 cursor-pointer ${
-                  mission === selected ? "bg-gray-300" : "hover:bg-gray-100"
+                  mission === selected ? "bg-gray-300 dark:bg-gray-600" : "hover:bg-gray-100 dark:hover:bg-gray-700"
                 }`}
                 onClick={() => setSelected(mission)}
                 onDoubleClick={() => {
@@ -125,7 +125,7 @@ const MissionsModal = ({
                 }}
               >
                 <div>{mission.name}</div>
-                <div className="text-xs text-gray-600">
+                <div className="text-xs text-gray-600 dark:text-gray-400">
                   {mission.authors.join(", ")}
                 </div>
               </li>
@@ -142,7 +142,7 @@ const MissionsModal = ({
             <>
               <div>
                 <div className="text-xl">{selected.name}</div>
-                <div className="text-sm text-gray-600">
+                <div className="text-sm text-gray-600 dark:text-gray-400">
                   by {selected.authors.join(", ")}
                 </div>
               </div>
@@ -155,14 +155,14 @@ const MissionsModal = ({
                   </div>
                 ))}
               </div>
-              <ul className="flex-1 min-h-24 max-h-52 overflow-y-auto text-sm border border-gray-400 rounded-md p-1">
+              <ul className="flex-1 min-h-24 max-h-52 overflow-y-auto text-sm border border-gray-400 dark:border-gray-500 rounded-md p-1">
                 {!selectedManuals && <li>Loading…</li>}
                 {selectedManuals?.manuals.map(({ modName }) => (
                   <li key={modName}>{modName}</li>
                 ))}
               </ul>
               {selectedManuals && selectedManuals.skipped.length > 0 && (
-                <div className="text-xs text-gray-600">
+                <div className="text-xs text-gray-600 dark:text-gray-400">
                   No manual for: {selectedManuals.skipped.join(", ")}
                 </div>
               )}

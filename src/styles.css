@@ -3,6 +3,16 @@
 @theme {
   --color-jet: #353535;
   --color-bg: #d2d7df;
+  /* Dark theme: page and dialog backgrounds, and input fields */
+  --color-dark-surface: #26282c;
+  --color-dark-field: #1b1c1f;
+}
+
+/* The theme setting sets data-theme on the root element (see useTheme) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @font-face {
@@ -273,4 +283,28 @@
 .context-menu button:disabled {
   color: #999;
   cursor: default;
+}
+
+/* Dark theme for the workspace and menus */
+[data-theme="dark"] .ws-tabset {
+  background: var(--color-dark-surface);
+}
+[data-theme="dark"] .ws-tab[data-tab-selected] {
+  background: var(--color-dark-surface);
+  color: #e5e7eb;
+}
+[data-theme="dark"] .ws-tab-title-input {
+  background: var(--color-dark-field);
+  color: #e5e7eb;
+}
+[data-theme="dark"] .context-menu {
+  border-color: #6b7280;
+  background: var(--color-dark-surface);
+  color: #e5e7eb;
+}
+[data-theme="dark"] .context-menu button:hover:not(:disabled) {
+  background: #4b5563;
+}
+[data-theme="dark"] .context-menu button:disabled {
+  color: #6b7280;
 }

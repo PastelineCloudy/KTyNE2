@@ -56,8 +56,8 @@ const LabelInput = ({
         name={name}
         id={id}
         className={`${inputClassName} 
-          ${darkMode ? `border-bg bg-bg` : `border-black`} 
-          ${disabled ? "text-gray-500" : "text-jet hover:border-blue-600"} 
+          ${darkMode ? `border-bg bg-bg` : `border-black dark:border-gray-400 dark:bg-(--color-dark-field)`} 
+          ${disabled ? "text-gray-500" : `text-jet ${darkMode ? "" : "dark:text-gray-200"} hover:border-blue-600`} 
           w-full leading-8 border-2 pl-1 focus:border-blue-600 focus:ring-0 focus:outline-0 cancel-drag `}
         placeholder={placeholder}
         value={value || ""}
