@@ -25,7 +25,8 @@ const CaesarCipher = () => {
         value={offset}
         setValue={(newVal) => setOffset(+newVal)}
       />
-      <span>
+      {/* Lined up with the middle of the text fields (36px tall) below their labels */}
+      <span className="self-end mb-1.5">
         <ArrowRight className="text-bg" />
       </span>
       <LabelInput

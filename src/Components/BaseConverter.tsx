@@ -47,7 +47,8 @@ const BaseConverter = () => {
         />
         <button
           type="button"
-          className="text-bg hover:text-blue-500 cursor-pointer"
+          // Lined up with the middle of the text fields (36px tall) below their labels
+          className="self-end mb-1.5 text-bg hover:text-blue-500 cursor-pointer"
           title="Swap bases"
           aria-label="Swap bases"
           onClick={() => {
