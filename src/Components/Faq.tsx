@@ -26,7 +26,7 @@ const Faq = () => {
       </Question>
       <Answer>
         It's a mix of the acronym KTaNE (Keep Talking and Nobody Explodes) and
-        my name ("Ty").
+        the name of the original developer ("Ty").
       </Answer>
       <Question>How do I use alternate manuals?</Question>
       <Answer>
@@ -49,7 +49,7 @@ const Faq = () => {
         Something isn't working correctly! How can I let you know it needs
         fixed?
       </Question>
-      <Answer>You can send me an email: typiesco@gmail.com</Answer>
+      <Answer>You can submit an issue on <a href="https://github.com/samfundev/KTyNE2" target="blank" className="underline">GitHub</a>.</Answer>
     </div>
   );
 };
