@@ -191,10 +191,9 @@ const ModSearch = ({
         className="bg-white dark:bg-(--color-dark-field) pl-5 border-2 border-black dark:border-gray-500 rounded-md max-w-[85%] pt-[0.2rem]"
         value={query}
         onChange={(e) => {
-          setIsOpen(true);
+          setIsOpen(e.target.value.length > 0);
           handleSearchInput(e.target.value);
         }}
-        onClick={() => setIsOpen(true)}
         placeholder="Open New Manual"
         autoComplete="off"
         ref={inputRef}
