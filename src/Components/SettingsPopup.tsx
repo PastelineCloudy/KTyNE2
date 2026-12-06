@@ -24,7 +24,6 @@ const SettingsPopup = () => {
           value={theme}
           onChange={(e) => setSetting("theme", e.target.value as Theme)}
         >
-          <option value="system">Same as system</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>

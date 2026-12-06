@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-type Theme = "system" | "light" | "dark";
+type Theme = "light" | "dark";
 
 /** Every setting, with its default value. */
 const SETTING_DEFAULTS = {
@@ -8,8 +8,8 @@ const SETTING_DEFAULTS = {
   theme: "light" as Theme,
   /** The Edgework dialog shows one text field rather than the full form. */
   edgeworkSingleField: false,
-  /** Warn before opening a manual that isn't allowed in the Challenge Bomb Site. */
-  cbsWarnings: true,
+  /** Warn before opening a manual that isn't allowed in the Challenge Bomb Site (off while the repository shows them). */
+  cbsWarnings: false,
   /** Clicking a manual in the search list opens a new tab, rather than a preview tab the next one replaces. */
   alwaysOpenNewTab: false,
   /** Only offer manuals in this language (or English, if a module has none); "" for every language. */
@@ -21,7 +21,47 @@ type SettingId = keyof Settings;
 
 const storageKey = (id: SettingId) => `KTyNE:setting-${id}`;
 
+/** The repository's default display options (its `display` setting), used until they're changed there. */
+const REPO_DEFAULT_DISPLAY = ["author", "type", "difficulty", "description", "tags", "published", "twitch", "souvenir", "rule-seed", "restricted-manuals"];
+
+const readRepoDisplay = (): string[] => {
+  try {
+    const display = JSON.parse(localStorage.getItem("display") ?? "null");
+    if (Array.isArray(display)) return display;
+  } catch {
+    // Use the default for a corrupt value, like the repository does
+  }
+  return REPO_DEFAULT_DISPLAY;
+};
+
+type RepoSetting<T> = { key: string; read: () => T; write: (value: T) => void };
+
+/** Settings shared with the repository (KTyNE is hosted on the same site, so they're in the same storage). */
+const REPO_SETTINGS: { [K in SettingId]?: RepoSetting<Settings[K]> } = {
+  // The repository's "theme" is "dark", or missing for its light theme
+  theme: {
+    key: "theme",
+    read: () => (localStorage.getItem("theme") === "dark" ? "dark" : "light"),
+    write: (value) =>
+      value === "dark"
+        ? localStorage.setItem("theme", "dark")
+        : localStorage.removeItem("theme"),
+  },
+  // Hiding "CBS-restricted manuals" on the repository means you're avoiding them, so warn about them
+  cbsWarnings: {
+    key: "display",
+    read: () => !readRepoDisplay().includes("restricted-manuals"),
+    write: (value) => {
+      const display = readRepoDisplay().filter((option) => option !== "restricted-manuals");
+      if (!value) display.push("restricted-manuals");
+      localStorage.setItem("display", JSON.stringify(display));
+    },
+  },
+};
+
 const readSetting = <K extends SettingId>(id: K): Settings[K] => {
+  const repoSetting = REPO_SETTINGS[id] as RepoSetting<Settings[K]> | undefined;
+  if (repoSetting) return repoSetting.read();
   try {
     const raw = localStorage.getItem(storageKey(id));
     if (raw !== null) {
@@ -43,7 +83,9 @@ const getSetting = <K extends SettingId>(id: K): Settings[K] => {
 };
 
 const setSetting = <K extends SettingId>(id: K, value: Settings[K]) => {
-  localStorage.setItem(storageKey(id), JSON.stringify(value));
+  const repoSetting = REPO_SETTINGS[id] as RepoSetting<Settings[K]> | undefined;
+  if (repoSetting) repoSetting.write(value);
+  else localStorage.setItem(storageKey(id), JSON.stringify(value));
   cache.set(id, value);
   listeners.forEach((listener) => listener());
 };
@@ -55,7 +97,13 @@ const subscribe = (listener: () => void) => {
 
 // Settings changed in another tab
 window.addEventListener("storage", (event) => {
-  if (!event.key?.startsWith("KTyNE:setting-")) return;
+  const repoKeys = Object.values(REPO_SETTINGS).map((setting) => setting.key);
+  if (
+    event.key !== null &&
+    !event.key.startsWith("KTyNE:setting-") &&
+    !repoKeys.includes(event.key)
+  )
+    return;
   cache.clear();
   listeners.forEach((listener) => listener());
 });
