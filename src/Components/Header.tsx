@@ -25,7 +25,7 @@ const Header = ({
       {edgework && (
         <button
           type="button"
-          className="ml-auto cursor-pointer rounded-md hover:outline-2 hover:outline-gray-400"
+          className="ml-auto cursor-pointer rounded-md hover:outline-2 hover:outline-gray-400 text-left"
           title="Edit edgework"
           onClick={() => setEdgeworkModalIsOpen(true)}
         >

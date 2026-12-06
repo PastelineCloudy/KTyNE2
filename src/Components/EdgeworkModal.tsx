@@ -190,7 +190,6 @@ const EdgeworkModal = ({
           setValue={(newVal) => setSerial(newVal)}
           minlength={6}
           maxlength={6}
-          required={true}
         />
         </>
         )}

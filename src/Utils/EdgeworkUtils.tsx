@@ -39,23 +39,10 @@ export const parseInds = (indList: string): Ind[] => {
 };
 
 function isValidInd(value: string): value is Ind {
-  return INDS.includes(value as Ind);
+  return /^[a-z]{3}$/i.test(value);
 }
 
-export const INDS = [
-  "bob",
-  "car",
-  "clr",
-  "frk",
-  "frq",
-  "ind",
-  "msa",
-  "nsa",
-  "sig",
-  "snd",
-  "trn",
-] as const;
-export type Ind = (typeof INDS)[number];
+export type Ind = string;
 
 export const PORTS = [
   "rj",
