@@ -32,6 +32,7 @@ import {
   saveWorkspaceModel,
   showTab,
   zoomManual,
+  getZoomKeyChange,
   findTab,
   getTabsets,
   isManualTab,
@@ -233,15 +234,7 @@ function App() {
   // Ctrl+=/-/0 zoom the active manual (rather than the whole page)
   useEffect(() => {
     const handleZoomKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const change =
-        event.key === "=" || event.key === "+"
-          ? "in"
-          : event.key === "-"
-          ? "out"
-          : event.key === "0"
-          ? "reset"
-          : undefined;
+      const change = getZoomKeyChange(event);
       const workspace = workspaceRef.current;
       if (!change || !workspace) return;
       const tabId = getActiveManualTabId(workspace);

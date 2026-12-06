@@ -279,6 +279,15 @@ const isValidZoom = (zoom: unknown): zoom is number =>
   zoom >= ZOOM_LEVELS[0] &&
   zoom <= ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
 
+/** The zoom change for a Ctrl+=/-/0 key press (like a browser's), if it is one. */
+const getZoomKeyChange = (event: KeyboardEvent) => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return undefined;
+  if (event.key === "=" || event.key === "+") return "in";
+  if (event.key === "-") return "out";
+  if (event.key === "0") return "reset";
+  return undefined;
+};
+
 /** Zooms a manual in or out a step, or back to 100% ("reset"). */
 const zoomManual = (
   workspace: KTyNEWorkspaceHandle,
@@ -600,6 +609,7 @@ export {
   closeTabs,
   getTabsToClose,
   zoomManual,
+  getZoomKeyChange,
   getActiveManualTabId,
 };
 export type { KTyNEWorkspaceHandle };

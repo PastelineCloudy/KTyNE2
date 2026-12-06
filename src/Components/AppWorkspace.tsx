@@ -41,10 +41,12 @@ import {
   pinManual,
   renameTab,
   zoomManual,
+  getZoomKeyChange,
   closeTabs,
   getTabsToClose,
 } from "../Utils/WorkspaceUtils";
 import Notepad from "./Notepad";
+import { useResolvedTheme } from "../Hooks/useTheme";
 import { TOOLS } from "../Utils/Tools";
 
 // Defined outside of the component so tabsets don't re-render for them (see the Workspace docs)
@@ -339,24 +341,96 @@ const renderTab = (tab: TabNode<KTyNETabData>, props: TabRenderProps) => (
 );
 
 /**
+ * Reaches into a manual's page, which is only possible when KTyNE is on the same site as the
+ * manuals (hosted on the repository); otherwise there's no document.
+ */
+const getManualDocument = (frame: HTMLIFrameElement | null) => {
+  try {
+    return frame?.contentDocument ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Shows the manual in dark mode with KTyNE's dark theme, the way the manual's own dark mode
+ * option does (without changing that option, which is kept for the light theme).
+ */
+const applyManualTheme = (manual: Document, theme: "light" | "dark") => {
+  const dark =
+    theme === "dark" || localStorage.getItem("ktane-dark-mode") === "true";
+  manual.body?.classList.toggle("dark", dark);
+  manual
+    .querySelectorAll(".darkable")
+    .forEach((element) => element.classList.toggle("dark", dark));
+  // (An element from the manual's page isn't an instance of this page's HTMLInputElement)
+  const option = manual.getElementById("dark-mode-enabled") as HTMLInputElement | null;
+  if (option) option.checked = dark;
+};
+
+/**
  * A manual's iframe, which only loads once its tab is first shown (so opening a mission's
  * manuals, or restoring a big workspace, doesn't load them all at once).
  */
-const ManualFrame = ({ title, data }: { title: string; data: ManualTabData }) => {
+const ManualFrame = ({
+  tabId,
+  title,
+  data,
+}: {
+  tabId: string;
+  title: string;
+  data: ManualTabData;
+}) => {
   const isVisible = useParentTabState()?.isVisible ?? true;
   const [hasBeenShown, setHasBeenShown] = useState(isVisible);
   if (isVisible && !hasBeenShown) setHasBeenShown(true);
+  const workspace = useParentWorkspace<KTyNETabData>();
+  const theme = useResolvedTheme();
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  // Counts page loads, so the effects below reach into each newly loaded page
+  const [loads, setLoads] = useState(0);
+
+  useEffect(() => {
+    const manual = loads > 0 ? getManualDocument(frameRef.current) : null;
+    if (manual) applyManualTheme(manual, theme);
+  }, [theme, loads]);
+
+  // Ctrl+scroll and Ctrl+=/-/0 inside the manual zoom it, rather than the whole page
+  useEffect(() => {
+    const manual = loads > 0 ? getManualDocument(frameRef.current) : null;
+    if (!manual || !workspace) return;
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey || event.deltaY === 0) return;
+      event.preventDefault();
+      zoomManual(workspace, tabId, event.deltaY < 0 ? "in" : "out");
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const change = getZoomKeyChange(event);
+      if (!change) return;
+      event.preventDefault();
+      zoomManual(workspace, tabId, change);
+    };
+    manual.addEventListener("wheel", handleWheel, { passive: false });
+    manual.addEventListener("keydown", handleKeyDown);
+    return () => {
+      manual.removeEventListener("wheel", handleWheel);
+      manual.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [workspace, tabId, loads]);
+
   if (!hasBeenShown) return null;
-  // The manual is on another site, so it's zoomed by scaling its iframe (sized to fill the tab once scaled)
+  // Zoomed by scaling the iframe (sized to fill the tab once scaled), which works for manuals on other sites too
   const zoom = data.zoom ?? 1;
   return (
     <div className="relative w-full h-full overflow-hidden">
       <iframe
+        ref={frameRef}
         // A new reloadKey (e.g. from "Reset all") reloads the manual
         key={data.reloadKey}
         src={data.manualUrl}
         title={title}
         className="block w-full h-full bg-white"
+        onLoad={() => setLoads((count) => count + 1)}
         style={
           zoom === 1
             ? undefined
@@ -373,7 +447,7 @@ const ManualFrame = ({ title, data }: { title: string; data: ManualTabData }) =>
 };
 
 const renderTabContent = (tab: TabNode<KTyNETabData>) => {
-  if (isManualTab(tab)) return <ManualFrame title={tab.title} data={tab.data} />;
+  if (isManualTab(tab)) return <ManualFrame tabId={tab.id} title={tab.title} data={tab.data} />;
   if (tab.data.kind === "tool") {
     const { Component, fullBleed } = TOOLS[tab.data.tool];
     if (fullBleed) return <Component />;
